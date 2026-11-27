@@ -23,6 +23,6 @@
     "forceConsistentCasingInFileNames": true,
     "noEmit": true
   },
-  "include": ["src", "prisma", "tests", "*.config.ts", "*.config.js"],
+  "include": ["src", "prisma", "tests", "scripts", "*.config.ts", "*.config.js"],
   "exclude": ["node_modules", "dist", "coverage"]
 }
