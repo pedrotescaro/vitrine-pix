@@ -1,0 +1,13 @@
+{
+  // Build de produção: compila o app e o seed para dist/.
+  // Saída: dist/src/server.js e dist/prisma/seed.js.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": ".",
+    "sourceMap": true
+  },
+  "include": ["src", "prisma/seed.ts"],
+  "exclude": ["node_modules", "dist", "tests"]
+}

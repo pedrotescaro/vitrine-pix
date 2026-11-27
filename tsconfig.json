@@ -1,0 +1,28 @@
+{
+  // Configuração usada pelo editor, pelo `npm run typecheck` e pelo ESLint.
+  // O build de produção usa tsconfig.build.json, que herda daqui.
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+
+    // Rigor máximo: pega erro em tempo de compilação em vez de em produção.
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": false,
+    "verbatimModuleSyntax": true,
+
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true
+  },
+  "include": ["src", "prisma", "tests", "*.config.ts", "*.config.js"],
+  "exclude": ["node_modules", "dist", "coverage"]
+}
