@@ -13,6 +13,7 @@ A vaga é Full Stack Júnior Node.js, 100% remota, numa plataforma de venda de p
 Prazo: 3 dias úteis a partir do e-mail de 27/11/2026 (sexta). Meta: terça, 01/12/2026. Entrega: links em resposta ao e-mail. Repositório novo e público, **sem fork**.
 
 **Obrigatório**
+
 - Aplicação full stack com pagamento integrado a pelo menos um gateway (Juntos Se Faz ou Pagsmile), em sandbox/staging, sem dinheiro real.
 - Front: interface funcional e responsiva, formulário que inicia a transação, exibição do status, tratamento de erro com feedback visual.
 - Back: API, criação e consulta de pagamentos, persistência em banco, validação de entrada, tratamento de erros e exceções, credenciais guardadas de forma segura (`.env` fora do git e `.env.example` no repo).
@@ -22,14 +23,14 @@ Prazo: 3 dias úteis a partir do e-mail de 27/11/2026 (sexta). Meta: terça, 01/
 
 **Pesos da avaliação** (usar para priorizar quando faltar tempo):
 
-| Critério | Peso |
-|---|---|
-| Funcionalidade | 25% |
-| Integração com o gateway | 25% |
-| Organização e qualidade do código | 20% |
-| Segurança e validação | 10% |
-| Criatividade e UX | 10% |
-| Documentação | 10% |
+| Critério                          | Peso |
+| --------------------------------- | ---- |
+| Funcionalidade                    | 25%  |
+| Integração com o gateway          | 25%  |
+| Organização e qualidade do código | 20%  |
+| Segurança e validação             | 10%  |
+| Criatividade e UX                 | 10%  |
+| Documentação                      | 10%  |
 
 O enunciado diz que uma aplicação simples, funcional e bem estruturada vale mais que uma grande e incompleta. Metade da nota está em "funciona" e "integra com o gateway". Isso vem primeiro.
 
@@ -49,6 +50,7 @@ O enunciado diz que uma aplicação simples, funcional e bem estruturada vale ma
 **Vitrine Pix:** loja de produtos digitais (e-books, cursos curtos, templates). O usuário cria conta, escolhe um produto, paga via Pix no staging e acompanha o status. Tem histórico de compras com linha do tempo.
 
 Fluxo principal:
+
 1. Usuário se cadastra e entra.
 2. Vê os produtos e abre um.
 3. Clica em comprar, confirma nome e e-mail e envia.
@@ -63,37 +65,37 @@ Escolha: documentação pública, token self-service e é o gateway da própria 
 
 Referência completa em `docs/gateway/juntosefaz.md`. O que muda o design:
 
-| Fato do staging | Consequência no nosso código |
-|---|---|
-| Não persiste nada. `GET /payments/:id` devolve o id pedido com dados demonstrativos (`status: "pending"`) | Nosso banco é a fonte da verdade. "Atualizar status" é reconciliação defensiva: só aplica se o status do gateway for diferente e a transição for válida. No staging ela quase sempre não muda nada, e o README explica isso |
-| Ações (`approve`, `decline`, `cancel`, `refund`, `expire`...) funcionam em qualquer estado e com qualquer id | A máquina de estados é nossa e roda **antes** de chamar a ação |
-| Os exemplos mostram o mesmo sufixo de id em todas as criações | **Não** pôr índice único em `gatewayPaymentId`. A chave de busca é o nosso `reference` (UUID do Payment). Confirmar na Fase 0 |
-| `/webhooks` é um CRUD simulado. Não há payload, assinatura nem entrega de eventos documentados | O gateway nunca vai chamar nossa URL. O webhook é um contrato nosso, documentado como suposição e demonstrado com `npm run webhook:send` |
-| Valor em decimal (`39.9`) | Banco e domínio em centavos (int). Conversão só no adapter |
-| Sem idempotência documentada | `reference` = UUID do nosso Payment, gerado antes da chamada |
-| `status` no corpo da criação força `approved`, `declined` ou `failed` | Útil para testar cenários à mão e no smoke test |
-| 120 req/min por IP; erros `{ "error": "<código>" }` | Retry com backoff só para 429 e 5xx; mapeamento de erros na seção 9 |
+| Fato do staging                                                                                              | Consequência no nosso código                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Não persiste nada. `GET /payments/:id` devolve o id pedido com dados demonstrativos (`status: "pending"`)    | Nosso banco é a fonte da verdade. "Atualizar status" é reconciliação defensiva: só aplica se o status do gateway for diferente e a transição for válida. No staging ela quase sempre não muda nada, e o README explica isso |
+| Ações (`approve`, `decline`, `cancel`, `refund`, `expire`...) funcionam em qualquer estado e com qualquer id | A máquina de estados é nossa e roda **antes** de chamar a ação                                                                                                                                                              |
+| Os exemplos mostram o mesmo sufixo de id em todas as criações                                                | **Não** pôr índice único em `gatewayPaymentId`. A chave de busca é o nosso `reference` (UUID do Payment). Confirmar na Fase 0                                                                                               |
+| `/webhooks` é um CRUD simulado. Não há payload, assinatura nem entrega de eventos documentados               | O gateway nunca vai chamar nossa URL. O webhook é um contrato nosso, documentado como suposição e demonstrado com `npm run webhook:send`                                                                                    |
+| Valor em decimal (`39.9`)                                                                                    | Banco e domínio em centavos (int). Conversão só no adapter                                                                                                                                                                  |
+| Sem idempotência documentada                                                                                 | `reference` = UUID do nosso Payment, gerado antes da chamada                                                                                                                                                                |
+| `status` no corpo da criação força `approved`, `declined` ou `failed`                                        | Útil para testar cenários à mão e no smoke test                                                                                                                                                                             |
+| 120 req/min por IP; erros `{ "error": "<código>" }`                                                          | Retry com backoff só para 429 e 5xx; mapeamento de erros na seção 9                                                                                                                                                         |
 
 ## 6. Stack
 
-| Camada | Escolha | Por quê |
-|---|---|---|
-| Runtime | Node.js 24 LTS + TypeScript strict | Vaga + diferencial. A máquina do Pedro já tem Node 24 |
-| Web | Express 5 | Requisito da vaga |
-| Views | EJS + CSS próprio (ou Pico.css) + JS vanilla mínimo | EJS é requisito; SSR deixa o front rápido de fazer |
-| Banco | PostgreSQL 16 | Requisito |
-| ORM | Prisma | Já usado no Stacklyst; migrations versionadas |
-| Validação | Zod | Mesmo schema valida body, query, params e env |
-| Auth | express-session + connect-pg-simple + bcrypt | Sessão em cookie httpOnly, simples para SSR |
-| Segurança | helmet, express-rate-limit, csrf-csrf, cookie `secure`/`sameSite` | Diferencial pedido |
-| HTTP | fetch nativo com AbortController (timeout) e retry com backoff | Sem dependência extra |
-| Logs | pino + pino-http com redact de `authorization`, `cookie` e segredos | Logs estruturados sem vazar token |
-| Testes | Vitest + Supertest + nock | Unitário e integração, gateway mockado |
-| Docs da API | OpenAPI 3 + swagger-ui-express em `/docs` | Diferencial |
-| Infra | Dockerfile multi-stage + Docker Compose (app + db) | Diferencial; avaliador sobe com um comando |
-| CI | GitHub Actions: lint, typecheck, testes com Postgres de serviço | Diferencial |
-| Deploy | Render ou Railway primeiro. AWS EC2 + Docker Compose só se sobrar tempo | Link hospedado é pedido; AWS é desejável na vaga |
-| Qualidade | ESLint + Prettier | |
+| Camada      | Escolha                                                                 | Por quê                                               |
+| ----------- | ----------------------------------------------------------------------- | ----------------------------------------------------- |
+| Runtime     | Node.js 24 LTS + TypeScript strict                                      | Vaga + diferencial. A máquina do Pedro já tem Node 24 |
+| Web         | Express 5                                                               | Requisito da vaga                                     |
+| Views       | EJS + CSS próprio (ou Pico.css) + JS vanilla mínimo                     | EJS é requisito; SSR deixa o front rápido de fazer    |
+| Banco       | PostgreSQL 16                                                           | Requisito                                             |
+| ORM         | Prisma                                                                  | Já usado no Stacklyst; migrations versionadas         |
+| Validação   | Zod                                                                     | Mesmo schema valida body, query, params e env         |
+| Auth        | express-session + connect-pg-simple + bcrypt                            | Sessão em cookie httpOnly, simples para SSR           |
+| Segurança   | helmet, express-rate-limit, csrf-csrf, cookie `secure`/`sameSite`       | Diferencial pedido                                    |
+| HTTP        | fetch nativo com AbortController (timeout) e retry com backoff          | Sem dependência extra                                 |
+| Logs        | pino + pino-http com redact de `authorization`, `cookie` e segredos     | Logs estruturados sem vazar token                     |
+| Testes      | Vitest + Supertest + nock                                               | Unitário e integração, gateway mockado                |
+| Docs da API | OpenAPI 3 + swagger-ui-express em `/docs`                               | Diferencial                                           |
+| Infra       | Dockerfile multi-stage + Docker Compose (app + db)                      | Diferencial; avaliador sobe com um comando            |
+| CI          | GitHub Actions: lint, typecheck, testes com Postgres de serviço         | Diferencial                                           |
+| Deploy      | Render ou Railway primeiro. AWS EC2 + Docker Compose só se sobrar tempo | Link hospedado é pedido; AWS é desejável na vaga      |
+| Qualidade   | ESLint + Prettier                                                       |                                                       |
 
 Fora do escopo: Firebase (aparece na vaga, mas não ajuda neste desafio), SPA, filas, cache, microsserviços.
 
@@ -139,28 +141,30 @@ docs/ (SPEC, DECISIONS, AI_USAGE, gateway/, openapi.yaml)
 Status: `PENDING`, `APPROVED`, `DECLINED`, `FAILED`, `CANCELLED`, `EXPIRED`, `REFUNDED`.
 
 Transições permitidas (o resto responde 409):
+
 - PENDING → APPROVED, DECLINED, FAILED, CANCELLED, EXPIRED
 - APPROVED → REFUNDED
 - Finais: DECLINED, FAILED, CANCELLED, EXPIRED, REFUNDED
 
 ## 9. API (`/api/v1`)
 
-| Método | Rota | Auth | Descrição |
-|---|---|---|---|
-| POST | /auth/register | não | cria conta |
-| POST | /auth/login | não | inicia sessão |
-| POST | /auth/logout | sim | encerra sessão |
-| GET | /products | não | lista produtos ativos |
-| POST | /payments | sim | cria pagamento para `productId` |
-| GET | /payments | sim | histórico do usuário, paginado de 10 em 10 |
-| GET | /payments/:id | sim | detalhe + eventos (só do dono, senão 404) |
-| POST | /payments/:id/refresh | sim | consulta o gateway e reconcilia |
-| POST | /payments/:id/cancel | sim | cancela se PENDING |
-| POST | /webhooks/juntosefaz | assinatura | recebe notificação de status |
-| POST | /dev/payments/:id/simulate | só com `ENABLE_SIMULATOR=true` | approve, decline ou expire via ações do gateway |
-| GET | /health | não | checa app e banco |
+| Método | Rota                       | Auth                           | Descrição                                       |
+| ------ | -------------------------- | ------------------------------ | ----------------------------------------------- |
+| POST   | /auth/register             | não                            | cria conta                                      |
+| POST   | /auth/login                | não                            | inicia sessão                                   |
+| POST   | /auth/logout               | sim                            | encerra sessão                                  |
+| GET    | /products                  | não                            | lista produtos ativos                           |
+| POST   | /payments                  | sim                            | cria pagamento para `productId`                 |
+| GET    | /payments                  | sim                            | histórico do usuário, paginado de 10 em 10      |
+| GET    | /payments/:id              | sim                            | detalhe + eventos (só do dono, senão 404)       |
+| POST   | /payments/:id/refresh      | sim                            | consulta o gateway e reconcilia                 |
+| POST   | /payments/:id/cancel       | sim                            | cancela se PENDING                              |
+| POST   | /webhooks/juntosefaz       | assinatura                     | recebe notificação de status                    |
+| POST   | /dev/payments/:id/simulate | só com `ENABLE_SIMULATOR=true` | approve, decline ou expire via ações do gateway |
+| GET    | /health                    | não                            | checa app e banco                               |
 
 Regras:
+
 - O valor vem sempre do produto no banco, nunca do cliente.
 - Erro em formato único: `{ "error": { "code": "...", "message": "...", "details": [...] } }`.
 - Erros do gateway: 401/404/503 → 502 `gateway_unavailable` (log sem token); 422 → 400 `invalid_amount`; 429 e 5xx → até 2 retries com backoff, depois 503/502; timeout → 504 `gateway_timeout`; 400/413 → 500 (bug nosso).

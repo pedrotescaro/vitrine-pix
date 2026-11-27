@@ -16,22 +16,29 @@ Documentação pública, sandbox liberado no cadastro e é o gateway da própria
 
 ## Endpoints usados
 
-| Uso | Rota | Resposta |
-|---|---|---|
-| Criar | `POST /payments` | 201 |
-| Consultar | `GET /payments/:id` | 200 |
-| Listar por referência | `GET /payments?reference=...` | 200 (demonstrativo) |
-| Cancelar | `POST /payments/:id/cancel` | 200, `cancelled` |
-| Reembolsar | `POST /payments/:id/refund` | 200, `refunded` |
-| Simular | `POST /payments/:id/approve`, `/decline`, `/expire`, `/confirm` | 200 |
+| Uso                   | Rota                                                            | Resposta            |
+| --------------------- | --------------------------------------------------------------- | ------------------- |
+| Criar                 | `POST /payments`                                                | 201                 |
+| Consultar             | `GET /payments/:id`                                             | 200                 |
+| Listar por referência | `GET /payments?reference=...`                                   | 200 (demonstrativo) |
+| Cancelar              | `POST /payments/:id/cancel`                                     | 200, `cancelled`    |
+| Reembolsar            | `POST /payments/:id/refund`                                     | 200, `refunded`     |
+| Simular               | `POST /payments/:id/approve`, `/decline`, `/expire`, `/confirm` | 200                 |
 
 Ações aceitam corpo opcional `{ "reason": "..." }`.
 
 Exemplo de criação:
 
 ```json
-{ "amount": 39.9, "currency": "BRL", "reference": "<uuid do Payment>", "method": "pix",
-  "name": "Fulano", "email": "fulano@exemplo.com", "description": "E-book X" }
+{
+  "amount": 39.9,
+  "currency": "BRL",
+  "reference": "<uuid do Payment>",
+  "method": "pix",
+  "name": "Fulano",
+  "email": "fulano@exemplo.com",
+  "description": "E-book X"
+}
 ```
 
 - Campos aceitos: `amount`, `currency`, `description`, `name`, `email`, `reference`, `customer_id`, `order_id`, `method`, `metadata`, `status` e outros. Nenhum é obrigatório; desconhecidos são ignorados.
@@ -44,16 +51,16 @@ Exemplo de criação:
 
 Formato `{ "error": "<código>" }`.
 
-| HTTP | código | causa | nosso mapeamento |
-|---|---|---|---|
-| 400 | request_error | JSON inválido | 500 interno (bug nosso) |
-| 401 | invalid_token | token ausente ou inválido | 502 gateway_unavailable + log |
-| 404 | endpoint_not_found | rota errada | 502 + log |
-| 413 | request_error | corpo acima de 32 KB | 500 interno |
-| 422 | invalid_amount | amount inválido | 400 invalid_amount |
-| 429 | variável | rate limit | retry, depois 503 |
-| 500 | request_error | erro interno | retry, depois 502 |
-| 503 | sandbox_unavailable | token do servidor não configurado | 502 |
+| HTTP | código              | causa                             | nosso mapeamento              |
+| ---- | ------------------- | --------------------------------- | ----------------------------- |
+| 400  | request_error       | JSON inválido                     | 500 interno (bug nosso)       |
+| 401  | invalid_token       | token ausente ou inválido         | 502 gateway_unavailable + log |
+| 404  | endpoint_not_found  | rota errada                       | 502 + log                     |
+| 413  | request_error       | corpo acima de 32 KB              | 500 interno                   |
+| 422  | invalid_amount      | amount inválido                   | 400 invalid_amount            |
+| 429  | variável            | rate limit                        | retry, depois 503             |
+| 500  | request_error       | erro interno                      | retry, depois 502             |
+| 503  | sandbox_unavailable | token do servidor não configurado | 502                           |
 
 ## Limitações que mudam o design
 
