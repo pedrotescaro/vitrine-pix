@@ -23,17 +23,19 @@ Pedro, estudante de ADS. Ele vai apresentar este código numa entrevista técnic
 
 ## Comandos do projeto
 
-| Ação | Comando |
-|---|---|
-| Subir banco | `docker compose up -d db` |
-| Desenvolvimento | `npm run dev` |
-| Testes | `npm test` |
-| Lint e tipos | `npm run lint && npm run typecheck` |
-| Migrations | `npx prisma migrate dev` |
-| Seed | `npm run db:seed` |
-| Spec Kit | `npm run speckit:check` |
+| Ação                     | Comando                                                     |
+| ------------------------ | ----------------------------------------------------------- |
+| Subir tudo (app + banco) | `docker compose up --build`                                 |
+| Subir só o banco         | `docker compose up -d db`                                   |
+| Desenvolvimento          | `npm run dev`                                               |
+| Testes                   | `npm test`                                                  |
+| Qualidade                | `npm run lint && npm run format:check && npm run typecheck` |
+| Migrations               | `npm run db:migrate`                                        |
+| Seed                     | `npm run db:seed`                                           |
+| Build                    | `npm run build`                                             |
+| Spec Kit                 | `npm run speckit:check`                                     |
 
-Os scripts além de `speckit:*` são criados na feature 001. Mantenha esta tabela atualizada.
+Mantenha esta tabela atualizada quando criar scripts.
 
 ## Regras fixas
 
