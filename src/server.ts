@@ -8,6 +8,7 @@
  */
 import { createApp } from "./app.js";
 import { EnvValidationError, loadEnv, type Env } from "./config/env.js";
+import { JuntosSeFazGateway } from "./gateways/juntosefaz.gateway.js";
 import { createLogger } from "./lib/logger.js";
 import { createPrismaClient } from "./lib/prisma.js";
 
@@ -31,11 +32,20 @@ const env = readEnvOrExit();
 const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === "development" });
 const prisma = createPrismaClient(env.DATABASE_URL);
 
+const gateway = new JuntosSeFazGateway({
+  baseUrl: env.JUNTOSEFAZ_BASE_URL,
+  token: env.JUNTOSEFAZ_TOKEN, // ⚠️ segredo: só existe no servidor
+  timeoutMs: env.JUNTOSEFAZ_TIMEOUT_MS,
+  logger,
+});
+
 const app = createApp({
   logger,
   checkDatabase: async () => {
     await prisma.$queryRaw`SELECT 1`;
   },
+  prisma,
+  gateway,
 });
 
 if (!env.JUNTOSEFAZ_TOKEN) {

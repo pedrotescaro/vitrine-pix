@@ -2,13 +2,21 @@ import { pino } from "pino";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../../src/app.js";
+import type { PaymentGateway } from "../../../src/gateways/payment-gateway.js";
+import type { PrismaClient } from "../../../src/lib/prisma.js";
 
 /**
  * O /health é testado pelo app completo (createApp), com a checagem de banco
  * substituída por uma função falsa. Assim o teste não precisa de Postgres.
  */
 function buildApp(checkDatabase: () => Promise<void>) {
-  return createApp({ logger: pino({ level: "silent" }), checkDatabase });
+  return createApp({
+    logger: pino({ level: "silent" }),
+    checkDatabase,
+    // O /health não usa banco nem gateway diretamente: objetos vazios bastam aqui.
+    prisma: {} as PrismaClient,
+    gateway: {} as PaymentGateway,
+  });
 }
 
 describe("GET /health", () => {
