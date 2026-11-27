@@ -82,3 +82,36 @@ Motivo: o contrato inicial juntava JSON malformado e corpo grande no 400 `invali
 ## Melhoria futura: imagem Docker de ~770 MB
 
 A CLI do Prisma (necessária para `migrate deploy`) traz cerca de 200 MB. Uma opção é rodar as migrations num container separado de "migrate" e tirar a CLI da imagem final.
+
+## 2026-11-27: Fase 0 confirmou ids únicos no staging, mas mantemos sem índice único
+
+Motivo: duas criações reais devolveram ids diferentes, ao contrário dos exemplos da documentação. Mesmo assim o staging não persiste dados nem promete unicidade, então `gatewayPaymentId` continua indexado e sem `@unique`. A identificação segura do pagamento é o nosso `reference` (UUID).
+Evidência: `docs/gateway/samples.md`, gerado por `npm run gateway:samples`.
+
+## 2026-11-27: Timeout do gateway NÃO é repetido
+
+Motivo: se o gateway demorou, ele pode ter criado a cobrança e só não respondeu a tempo. Repetir arriscaria cobrança duplicada. O pagamento fica `FAILED` (`gateway_timeout`) e o comprador pode tentar de novo, o que gera outro pagamento com outro `reference`.
+Só 429 e 5xx são repetidos (até 2 vezes, com espera de 300 ms e 900 ms): nesses casos o gateway disse claramente que não processou.
+Falha de rede (DNS, conexão recusada) vira `gateway_unavailable`, sem retry.
+
+## 2026-11-27: Tradução de status do gateway sem adivinhação
+
+`pending`, `approved`, `declined`, `failed`, `cancelled`, `expired` e `refunded` viram o nosso enum. Os outros status que o staging conhece (`captured`, `confirmed`, `updated`, `deleted`) não existem no nosso modelo: viram erro `bad_request` (500 para o cliente) e são logados. A resposta é validada com Zod (`id` e `status` obrigatórios, `pix_code` opcional), porque a consulta do staging não traz `pix_code` nem `reference`.
+
+## 2026-11-27: `isSettled` na API, em vez de `isFinal`
+
+Motivo: na máquina de estados, APPROVED não é final (ainda pode virar REFUNDED). Mas, para o comprador, a compra já está resolvida, e a página de status deve parar de consultar (spec US2). A API expõe `isSettled` (status diferente de PENDING), e `isFinal` continua existindo na máquina de estados com o sentido estrito. Dois nomes para não misturar dois conceitos. Contrato e tasks atualizados.
+
+## 2026-11-27: Testes separados em unit, integration e smoke
+
+- `unit`: sem banco e sem rede, roda em qualquer lugar.
+- `integration`: app real + banco `vitrine_test` + adapter real com o gateway simulado pelo nock. Um arquivo por vez, porque todos limpam o mesmo banco.
+- `smoke`: chama o staging real, só com token e só quando rodado à mão (`npm run test:smoke`). Fica fora do `npm test` para a suíte não depender de rede nem gastar o limite de 120 req/min.
+
+## 2026-11-27: Limitações do nock 15 com o `fetch` nativo
+
+Encontradas na prática: (1) resposta montada por função (`.reply(201, () => ...)`) trava a requisição; (2) `.delay()` é ignorado. Nos testes, uso respostas fixas e capturo o corpo enviado no matcher. O timeout é testado com um `fetch` falso, que nunca responde e é injetado no adapter (a opção `fetch` existe para isso).
+
+## 2026-11-27: Gravação de status com trava otimista
+
+A mudança de status usa `updateMany({ where: { id, status: from } })` dentro de uma transação que também grava o `PaymentEvent`. Se outro processo mudou o status antes (ex.: um webhook na feature 003), nenhuma linha é atualizada e respondemos 409 em vez de sobrescrever.

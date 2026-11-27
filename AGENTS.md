@@ -23,22 +23,26 @@ Pedro, estudante de ADS. Ele vai apresentar este código numa entrevista técnic
 
 ## Comandos do projeto
 
-| Ação                     | Comando                                                     |
-| ------------------------ | ----------------------------------------------------------- |
-| Subir tudo (app + banco) | `docker compose up --build`                                 |
-| Subir só o banco         | `docker compose up -d db`                                   |
-| Desenvolvimento          | `npm run dev`                                               |
-| Testes                   | `npm test`                                                  |
-| Qualidade                | `npm run lint && npm run format:check && npm run typecheck` |
-| Migrations               | `npm run db:migrate`                                        |
-| Seed                     | `npm run db:seed`                                           |
-| Build                    | `npm run build`                                             |
-| Spec Kit                 | `npm run speckit:check`                                     |
+| Ação                       | Comando                                                     |
+| -------------------------- | ----------------------------------------------------------- |
+| Subir tudo (app + banco)   | `docker compose up --build`                                 |
+| Subir só o banco           | `docker compose up -d db`                                   |
+| Desenvolvimento            | `npm run dev`                                               |
+| Testes (unit + integração) | `npm test` (banco de teste no Docker)                       |
+| Só unitários / integração  | `npm run test:unit` / `npm run test:integration`            |
+| Smoke contra o staging     | `npm run test:smoke` (só com token; nunca na CI)            |
+| Amostras reais do gateway  | `npm run gateway:samples`                                   |
+| Qualidade                  | `npm run lint && npm run format:check && npm run typecheck` |
+| Migrations                 | `npm run db:migrate`                                        |
+| Seed                       | `npm run db:seed`                                           |
+| Build                      | `npm run build`                                             |
+| Spec Kit                   | `npm run speckit:check`                                     |
 
 Mantenha esta tabela atualizada quando criar scripts.
 
 ## Regras fixas
 
+- **Nunca confie no front-end.** O token do gateway nunca vai para páginas, JS do navegador, respostas da API, logs ou commits. Preço, status e qualquer dado vindo do navegador são revalidados no servidor.
 - Nunca leia, imprima, faça commit ou envie o conteúdo de `.env`. Use `.env.example`.
 - Nunca use o token real do gateway em testes automatizados. Mocke com nock.
 - Valores em centavos (inteiro). Conversão para decimal só no adapter.

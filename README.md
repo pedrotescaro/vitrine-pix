@@ -38,6 +38,7 @@ O domínio conversa com o produto real da empresa: uma plataforma de venda de pr
 Planejadas (marcadas conforme forem entregues):
 
 - [ ] Catálogo de produtos e página de detalhe
+- [x] API de produtos e de pagamentos: criação no gateway, consulta e validação (Fase 2)
 - [ ] Checkout Pix: formulário, validação, criação do pagamento no gateway
 - [ ] Página de status com código Pix copiável e atualização automática a cada 5 s
 - [ ] Cadastro, login e logout com sessão segura
@@ -91,14 +92,17 @@ npm run dev               # recarrega a cada alteração
 
 ### Scripts
 
-| Script                                   | O que faz                                                    |
-| ---------------------------------------- | ------------------------------------------------------------ |
-| `npm run dev`                            | servidor em modo desenvolvimento (tsx watch, logs coloridos) |
-| `npm run build` / `npm start`            | compila para `dist/` e roda a versão compilada               |
-| `npm test`                               | testes (Vitest)                                              |
-| `npm run lint` / `npm run format`        | ESLint / Prettier                                            |
-| `npm run typecheck`                      | checagem de tipos do TypeScript                              |
-| `npm run db:migrate` / `npm run db:seed` | migrations do Prisma / produtos de exemplo                   |
+| Script                                           | O que faz                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------- |
+| `npm run dev`                                    | servidor em modo desenvolvimento (tsx watch, logs coloridos)                |
+| `npm run build` / `npm start`                    | compila para `dist/` e roda a versão compilada                              |
+| `npm test`                                       | testes unitários + integração (precisa do banco: `docker compose up -d db`) |
+| `npm run test:unit` / `npm run test:integration` | só um dos grupos                                                            |
+| `npm run test:smoke`                             | chama o staging real (só com `JUNTOSEFAZ_TOKEN`; fora da CI)                |
+| `npm run gateway:samples`                        | grava respostas reais do gateway em `docs/gateway/samples.md`               |
+| `npm run lint` / `npm run format`                | ESLint / Prettier                                                           |
+| `npm run typecheck`                              | checagem de tipos do TypeScript                                             |
+| `npm run db:migrate` / `npm run db:seed`         | migrations do Prisma / produtos de exemplo                                  |
 
 ## Variáveis de ambiente
 
@@ -118,6 +122,8 @@ Copie `.env.example` para `.env`. O `.env` nunca vai para o repositório.
 | `ENABLE_SIMULATOR`      | liga o modo demonstração (simular aprovação/recusa/expiração) |
 
 ## Gateway escolhido
+
+> ⚠️ **Nunca confie no front-end.** O token do gateway fica só no servidor: não publique em repositórios nem em código que roda no navegador. E tudo o que chega do navegador (preço, status, ids) é tratado como não confiável e validado no back-end.
 
 **Juntos Se Faz (staging).** Tem documentação pública, token de testes self-service e é o gateway da própria empresa. A Pagsmile fica como próximo passo: o código depende de uma interface `PaymentGateway`, então um segundo provedor entra como outro adapter, sem mexer nas regras de negócio.
 
@@ -142,6 +148,71 @@ Referência técnica completa em [docs/gateway/juntosefaz.md](docs/gateway/junto
 
 Detalhes e suposições em [docs/DECISIONS.md](docs/DECISIONS.md).
 
+**Erros do gateway viram erros nossos**, sempre no formato `{ "error": { "code", "message", "details" } }`:
+
+| Gateway                                                 | Vitrine Pix                | Tenta de novo?                                                          |
+| ------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------- |
+| 401, 404, 503, 5xx                                      | 502 `gateway_unavailable`  | 5xx sim (até 2 vezes, 300 ms e 900 ms)                                  |
+| 422                                                     | 400 `invalid_amount`       | não                                                                     |
+| 429                                                     | 503 `gateway_rate_limited` | sim                                                                     |
+| sem resposta em 8 s                                     | 504 `gateway_timeout`      | **não**: o gateway pode ter criado a cobrança, repetir poderia duplicar |
+| 400, 413, status desconhecido, resposta fora do formato | 500 `internal_error`       | não                                                                     |
+
+Quando o gateway falha, o pagamento fica `FAILED` com o motivo e a resposta traz o `paymentId` para consulta.
+
+## API
+
+Base: `http://localhost:3000/api/v1`. Valores em centavos.
+
+| Método | Rota                          | O que faz                                         |
+| ------ | ----------------------------- | ------------------------------------------------- |
+| GET    | `/health` (fora de `/api/v1`) | saúde do app e do banco                           |
+| GET    | `/products`                   | produtos ativos                                   |
+| POST   | `/payments`                   | cria um pagamento Pix para um produto             |
+| GET    | `/payments/:id`               | consulta um pagamento (sem o e-mail do comprador) |
+
+```bash
+# Produtos
+curl http://localhost:3000/api/v1/products
+
+# Criar pagamento (troque o productId por um da lista). O "amountCents" abaixo é ignorado.
+curl -X POST http://localhost:3000/api/v1/payments   -H "Content-Type: application/json"   -d '{"productId":"<id>","customerName":"Fulano de Tal","customerEmail":"fulano@exemplo.com","amountCents":1}'
+
+# Consultar
+curl http://localhost:3000/api/v1/payments/<paymentId>
+```
+
+Resposta de um pagamento:
+
+```json
+{
+  "id": "8ebd9bc0-ab20-4dc1-a5bb-4e64659eaccf",
+  "status": "PENDING",
+  "amountCents": 3990,
+  "currency": "BRL",
+  "method": "pix",
+  "pixCode": "SIMULATED_PIX_NOT_PAYABLE_payments_9dca97b89728dd98",
+  "failureReason": null,
+  "product": { "slug": "ebook-node-do-zero", "title": "E-book Node.js do Zero" },
+  "isSettled": false,
+  "createdAt": "2026-11-27T23:45:29.686Z",
+  "updatedAt": "2026-11-27T23:45:30.555Z"
+}
+```
+
+`isSettled` fica `true` quando o comprador já tem uma resposta (qualquer status diferente de `PENDING`); é o sinal para a página de status parar de consultar. Contrato completo em [specs/001-checkout-pix/contracts/http-api.md](specs/001-checkout-pix/contracts/http-api.md).
+
+## Segurança
+
+**Regra número um: nunca confie no front-end.** Tudo o que roda no navegador pode ser lido e alterado por quem está usando. Por isso:
+
+- **O token do gateway nunca sai do servidor.** Ele fica no `.env` (fora do git), é lido só pelo adapter do gateway e não aparece em páginas, respostas da API, logs nem commits. O próprio painel da Juntos Se Faz avisa: não publique o token em repositórios ou aplicações front-end.
+- **O preço vem sempre do banco.** Se o navegador mandar `amount` ou `amountCents`, o valor é descartado.
+- **Toda entrada é validada no servidor** com Zod (body, params, query e variáveis de ambiente). A validação do HTML (`required`, `type="email"`) é só conforto para o usuário, não proteção.
+- **O status de um pagamento só muda pelo back-end**, passando pela máquina de estados.
+- **Erros não vazam detalhes internos:** sem stack trace, sem mensagem crua do gateway e sem token.
+- **Cabeçalhos de segurança** com helmet, e logs com redação de `authorization`, `cookie`, token, senha e e-mail.
+
 ## Desenvolvimento orientado a especificação
 
 O projeto segue o [GitHub Spec Kit](https://github.com/github/spec-kit) v1.4.5. Nenhuma feature é implementada sem especificação, plano e lista de tarefas revisados.
@@ -163,15 +234,17 @@ Para reinstalar o Spec Kit numa máquina nova (requer `git` e `uv`): `npm run sp
 
 ## Andamento
 
-| Data       | Etapa             | O que foi feito                                                                                                                                                                                                                              |
-| ---------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 27/11/2026 | Análise           | Leitura do enunciado, da vaga e da documentação do gateway. Escolha do gateway e da stack.                                                                                                                                                   |
-| 27/11/2026 | Especificação     | `docs/SPEC.md` v2, constituição, entradas das features 001 a 003, referência do gateway e registro de decisões. Pontos do staging que mudam o design documentados (ids repetidos nos exemplos, `GET` demonstrativo, webhooks não entregues). |
-| 27/11/2026 | Ferramentas       | Instalação do `uv` e do Spec Kit v1.4.5 (Codex como integração padrão, Claude Code em paralelo, extensão git) e aplicação da constituição.                                                                                                   |
-| 27/11/2026 | Identidade visual | Logo e ícone em SVG (`src/public/img/`), com versão para fundo escuro.                                                                                                                                                                       |
-| 27/11/2026 | Repositório       | Repositório privado criado no GitHub com o primeiro commit.                                                                                                                                                                                  |
-| _próximo_  | Fase 0            | Token de staging e respostas reais em `docs/gateway/samples.md`.                                                                                                                                                                             |
-| _próximo_  | Fase 1            | Base: TypeScript, Express, Zod, pino, Prisma, Docker Compose, CI.                                                                                                                                                                            |
+| Data       | Etapa              | O que foi feito                                                                                                                                                                                                                                                                            |
+| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 27/11/2026 | Análise            | Leitura do enunciado, da vaga e da documentação do gateway. Escolha do gateway e da stack.                                                                                                                                                                                                 |
+| 27/11/2026 | Especificação      | `docs/SPEC.md` v2, constituição, entradas das features 001 a 003, referência do gateway e registro de decisões.                                                                                                                                                                            |
+| 27/11/2026 | Ferramentas        | Instalação do `uv` e do Spec Kit v1.4.5 (Codex como integração padrão, Claude Code em paralelo, extensão git) e aplicação da constituição.                                                                                                                                                 |
+| 27/11/2026 | Identidade visual  | Logo e ícone em SVG (`src/public/img/`), com versão para fundo escuro.                                                                                                                                                                                                                     |
+| 27/11/2026 | Repositório        | Repositório privado criado no GitHub com o primeiro commit.                                                                                                                                                                                                                                |
+| 27/11/2026 | Fase 1, base       | Feature 001 especificada no Spec Kit (spec, plano, pesquisa, modelo de dados, contratos, tarefas). TypeScript + Express 5, configuração validada com Zod, logs com pino, tratamento de erros único, `/health`, Prisma 7 com migration e seed, Docker multi-stage, Compose, CI e 19 testes. |
+| 27/11/2026 | Fase 0, gateway    | Token de staging e script `npm run gateway:samples`, que grava as respostas reais em `docs/gateway/samples.md`. Descoberta: ao contrário dos exemplos da documentação, o `id` real muda a cada criação.                                                                                    |
+| 27/11/2026 | Fase 2, pagamentos | Adapter da Juntos Se Faz (timeout, retry com backoff, tradução de status e erros), máquina de estados, API de produtos e de pagamentos, testes de integração com banco real e gateway simulado, Postgres na CI e smoke test contra o staging. 160 testes.                                  |
+| _próximo_  | Fase 3, páginas    | Vitrine, detalhe e checkout em EJS, página de status com Pix copiável e atualização automática.                                                                                                                                                                                            |
 
 ## Uso de inteligência artificial
 
@@ -185,12 +258,14 @@ O desafio permite IA e pede que o uso seja explicado aqui. Registro detalhado po
 - **Especificação:** rascunho da `docs/SPEC.md`, da constituição, das entradas das features, da referência do gateway e das decisões. A IA também apontou inconsistências da documentação do staging (ids repetidos, `GET` demonstrativo, webhooks sem entrega) que mudaram o modelo de dados.
 - **Ferramentas:** instalação do `uv` e do Spec Kit e conferência da configuração gerada.
 - **Identidade visual:** o Claude Code redesenhou em SVG a imagem do logo que eu forneci (ícone e versão para fundo escuro). _(Se a imagem original também foi feita com IA, informar aqui qual ferramenta.)_
+- **Fase 0 (gateway):** o Claude Code escreveu `scripts/gateway-samples.ts`, que chama o staging com o meu token (lido do `.env`, nunca impresso) e grava as respostas reais. Eu criei a conta e gerei o token.
+- **Fase 2 (pagamentos):** testes escritos primeiro e vistos falhando; depois adapter do gateway, máquina de estados, módulos de produtos e pagamentos, testes de integração e CI com Postgres, feitos pelo Claude Code seguindo `tasks.md`.
 - **Fase 1 (base):** geração da spec, do plano e das tarefas da feature 001 com o Spec Kit; código da base (config, logger, erros, `/health`, Prisma, Docker, CI) e testes, feitos pelo Claude Code seguindo `tasks.md`.
 - **Documentação:** este README.
 
 **Finalidade:** organizar o trabalho antes de escrever código e ganhar tempo em texto e configuração, num prazo de 3 dias úteis.
 
-**Como revisei e testei:** li e ajustei cada documento; conferi as afirmações sobre o gateway contra a documentação oficial (e vou confirmar com chamadas reais na Fase 0); verifiquei `.specify/integration.json` e a constituição depois da instalação; conferi o SVG renderizado em fundo claro e escuro. Nas fases de código, regras de pagamento terão testes escritos antes da implementação, e nada entra sem que eu consiga explicar.
+**Como revisei e testei:** li e ajustei cada documento; conferi as afirmações sobre o gateway contra a documentação oficial e confirmei com chamadas reais na Fase 0 (`docs/gateway/samples.md`); verifiquei `.specify/integration.json` e a constituição depois da instalação; conferi o SVG renderizado em fundo claro e escuro. Nas fases de código, regras de pagamento terão testes escritos antes da implementação, e nada entra sem que eu consiga explicar.
 
 ## Aplicação hospedada
 

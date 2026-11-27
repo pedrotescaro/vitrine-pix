@@ -81,23 +81,23 @@ description: "Lista de tarefas da feature 001 (Checkout Pix)"
 
 ### Testes da US1 (escrever antes, ver falhar)
 
-- [ ] T024 [P] [US1] Teste unitário em tests/unit/lib/money.test.ts: centavos ↔ decimal (`3990` ↔ `39.9`, `100` ↔ `1`, sem erro de ponto flutuante) e formatação `R$ 39,90`
-- [ ] T025 [P] [US1] Teste unitário em tests/unit/payments/status-machine.test.ts: todas as transições válidas e inválidas de data-model.md "Máquina de estados"; mesmo status não é transição
-- [ ] T026 [P] [US1] Teste unitário em tests/unit/gateways/juntosefaz.gateway.test.ts com nock: corpo enviado (valor decimal, reference = Payment.id), mapeamento 401/404/503 → `gateway_unavailable`, 422 → `invalid_amount`, 429 com retry → `gateway_rate_limited`, 5xx com retry, timeout → `gateway_timeout`, token nunca aparece no erro
-- [ ] T027 [P] [US1] Teste unitário em tests/unit/payments/payment.schemas.test.ts: data-model.md Payment.customerName e Payment.customerEmail (trim, minúsculas, limites) e o campo de valor enviado pelo cliente é descartado
-- [ ] T028 [P] [US1] Teste de integração em tests/integration/payments.create.test.ts (Postgres de teste + nock): cria com sucesso e grava `PaymentEvent` de criação; valor manipulado no body é ignorado (Payment.amountCents = Product.priceCents); gateway 401 → 502 e pagamento `FAILED`; timeout → 504 e `FAILED`; produto inativo → 404
+- [x] T024 [P] [US1] Teste unitário em tests/unit/lib/money.test.ts: centavos ↔ decimal (`3990` ↔ `39.9`, `100` ↔ `1`, sem erro de ponto flutuante) e formatação `R$ 39,90`
+- [x] T025 [P] [US1] Teste unitário em tests/unit/payments/status-machine.test.ts: todas as transições válidas e inválidas de data-model.md "Máquina de estados"; mesmo status não é transição
+- [x] T026 [P] [US1] Teste unitário em tests/unit/gateways/juntosefaz.gateway.test.ts com nock: corpo enviado (valor decimal, reference = Payment.id), mapeamento 401/404/503 → `gateway_unavailable`, 422 → `invalid_amount`, 429 com retry → `gateway_rate_limited`, 5xx com retry, timeout → `gateway_timeout`, token nunca aparece no erro
+- [x] T027 [P] [US1] Teste unitário em tests/unit/payments/payment.schemas.test.ts: data-model.md Payment.customerName e Payment.customerEmail (trim, minúsculas, limites) e o campo de valor enviado pelo cliente é descartado
+- [x] T028 [P] [US1] Teste de integração em tests/integration/payments.create.test.ts (Postgres de teste + nock): cria com sucesso e grava `PaymentEvent` de criação; valor manipulado no body é ignorado (Payment.amountCents = Product.priceCents); gateway 401 → 502 e pagamento `FAILED`; timeout → 504 e `FAILED`; produto inativo → 404
 
 ### Implementação da US1 (back)
 
-- [ ] T029 [P] [US1] Implementar src/lib/money.ts (`centsToDecimal`, `decimalToCents`, `formatBRL`)
-- [ ] T030 [P] [US1] Implementar src/modules/payments/status-machine.ts (`canTransition`, `assertTransition`, `isFinal`) conforme data-model.md
-- [ ] T031 [P] [US1] Implementar src/gateways/payment-gateway.ts (interface `PaymentGateway` e tipos de entrada e saída) e src/gateways/gateway.errors.ts (`GatewayError` com `kind`)
-- [ ] T032 [US1] Implementar src/gateways/juntosefaz.gateway.ts: fetch com AbortController (`JUNTOSEFAZ_TIMEOUT_MS`), retry com backoff 300/900 ms só para 429/5xx, conversão de centavos só aqui, mapeamento de erros (contracts/http-api.md "Chamada ao gateway")
-- [ ] T033 [P] [US1] Implementar src/modules/products/ (repository, service, schemas, controller, routes): `GET /api/v1/products` e busca por slug só de ativos (data-model.md Product.active)
-- [ ] T034 [P] [US1] Implementar src/modules/payments/payment.schemas.ts (Zod) para data-model.md Payment.customerName, Payment.customerEmail e o `productId`
-- [ ] T035 [US1] Implementar src/modules/payments/payment.repository.ts: criar com evento inicial, transicionar status + `PaymentEvent` na mesma transação (data-model.md PaymentEvent.payload sem dados sensíveis), buscar por id com produto
-- [ ] T036 [US1] Implementar src/modules/payments/payment.service.ts: `createPayment` (valor de data-model.md Product.priceCents copiado para Payment.amountCents, grava PENDING, chama o gateway, salva Payment.gatewayPaymentId e Payment.pixCode, aplica status final se vier na criação, marca FAILED com Payment.failureReason em erro de gateway) e `getPayment`
-- [ ] T037 [US1] Implementar src/modules/payments/payment.controller.ts e payment.routes.ts: `POST /api/v1/payments` (201) e `GET /api/v1/payments/:id`, registrando tudo em src/app.ts com injeção do gateway
+- [x] T029 [P] [US1] Implementar src/lib/money.ts (`centsToDecimal`, `decimalToCents`, `formatBRL`)
+- [x] T030 [P] [US1] Implementar src/modules/payments/status-machine.ts (`canTransition`, `assertTransition`, `isFinal`, `isSettled`) conforme data-model.md
+- [x] T031 [P] [US1] Implementar src/gateways/payment-gateway.ts (interface `PaymentGateway` e tipos de entrada e saída) e src/gateways/gateway.errors.ts (`GatewayError` com `kind`)
+- [x] T032 [US1] Implementar src/gateways/juntosefaz.gateway.ts: fetch com AbortController (`JUNTOSEFAZ_TIMEOUT_MS`), retry com backoff 300/900 ms só para 429/5xx, conversão de centavos só aqui, mapeamento de erros (contracts/http-api.md "Chamada ao gateway")
+- [x] T033 [P] [US1] Implementar src/modules/products/ (repository, service, schemas, controller, routes): `GET /api/v1/products` e busca por slug só de ativos (data-model.md Product.active)
+- [x] T034 [P] [US1] Implementar src/modules/payments/payment.schemas.ts (Zod) para data-model.md Payment.customerName, Payment.customerEmail e o `productId`
+- [x] T035 [US1] Implementar src/modules/payments/payment.repository.ts: criar com evento inicial, transicionar status + `PaymentEvent` na mesma transação (data-model.md PaymentEvent.payload sem dados sensíveis), buscar por id com produto
+- [x] T036 [US1] Implementar src/modules/payments/payment.service.ts: `createPayment` (valor de data-model.md Product.priceCents copiado para Payment.amountCents, grava PENDING, chama o gateway, salva Payment.gatewayPaymentId e Payment.pixCode, aplica status final se vier na criação, marca FAILED com Payment.failureReason em erro de gateway) e `getPayment`
+- [x] T037 [US1] Implementar src/modules/payments/payment.controller.ts e payment.routes.ts: `POST /api/v1/payments` (201) e `GET /api/v1/payments/:id`, registrando tudo em src/app.ts com injeção do gateway
 
 **Checkpoint**: API de pagamentos funcionando e testada. **Parar para revisão do Pedro (fim da Fase 2 do SPEC).**
 
@@ -120,8 +120,8 @@ description: "Lista de tarefas da feature 001 (Checkout Pix)"
 **Independent Test**: mudar o status no banco com a página aberta e ver a mudança em até 5 s
 
 - [ ] T043 [P] [US2] Criar src/views/partials/status-badge.ejs com rótulo e cor por status (contracts/pages.md)
-- [ ] T044 [US2] Criar src/public/js/payment-status.js: polling de 5 s em `GET /api/v1/payments/:id`, para em `isFinal` ou após 10 min e mostra "Recarregar"
-- [ ] T045 [US2] Incluir `isFinal` na resposta de `GET /api/v1/payments/:id` (contracts/http-api.md) e teste em tests/integration/payments.get.test.ts
+- [ ] T044 [US2] Criar src/public/js/payment-status.js: polling de 5 s em `GET /api/v1/payments/:id`, para em `isSettled` ou após 10 min e mostra "Recarregar"
+- [x] T045 [US2] Incluir `isSettled` na resposta de `GET /api/v1/payments/:id` (contracts/http-api.md) e teste em tests/integration/payments.get.test.ts
 
 ---
 
@@ -145,9 +145,9 @@ description: "Lista de tarefas da feature 001 (Checkout Pix)"
 
 **Independent Test**: seguir quickstart.md do zero numa máquina limpa
 
-- [ ] T051 [P] [US4] Teste de integração em tests/integration/products.test.ts: lista só ativos, ordenada por título
-- [ ] T052 [US4] Adicionar o serviço Postgres e `prisma migrate deploy` na CI (.github/workflows/ci.yml) para rodar os testes de integração
-- [ ] T053 [US4] Smoke test opcional contra o staging em tests/integration/gateway.smoke.test.ts, pulado sem `JUNTOSEFAZ_TOKEN`
+- [x] T051 [P] [US4] Teste de integração em tests/integration/products.test.ts: lista só ativos, ordenada por título
+- [x] T052 [US4] Adicionar o serviço Postgres e `prisma migrate deploy` na CI (.github/workflows/ci.yml) para rodar os testes de integração
+- [x] T053 [US4] Smoke test opcional contra o staging em tests/integration/gateway.smoke.test.ts, pulado sem `JUNTOSEFAZ_TOKEN`
 
 ---
 

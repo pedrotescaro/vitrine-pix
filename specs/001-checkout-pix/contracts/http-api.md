@@ -84,13 +84,15 @@ Validação: `productId` UUID; `customerName` 2–100 caracteres (com trim); `cu
   "pixCode": "SIMULATED_PIX_NOT_PAYABLE_...",
   "failureReason": null,
   "product": { "slug": "ebook-node-do-zero", "title": "E-book Node do Zero" },
-  "isFinal": false,
+  "isSettled": false,
   "createdAt": "2026-11-27T12:00:00.000Z",
   "updatedAt": "2026-11-27T12:00:00.000Z"
 }
 ```
 
 - 400 `validation_error` (id não é UUID) · 404 `payment_not_found`
+
+`isSettled` é `true` quando o status é diferente de `PENDING`: o comprador já tem uma resposta e a página de status pode parar de consultar. (APPROVED não é status final na máquina de estados, porque ainda pode virar REFUNDED, mas a compra está resolvida.)
 
 `customerEmail` não é devolvido (dado pessoal desnecessário para o polling). Nesta feature não há dono do pagamento: o UUID funciona como identificador difícil de adivinhar. A checagem de dono entra na 002.
 
