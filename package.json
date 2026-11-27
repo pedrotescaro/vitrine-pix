@@ -1,0 +1,14 @@
+{
+  "name": "vitrine-pix",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Loja de produtos digitais com checkout Pix integrado ao gateway Juntos Se Faz (sandbox). Desafio técnico Full Stack Júnior.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "speckit:setup": "bash scripts/speckit-setup.sh",
+    "speckit:check": "specify check && specify integration list",
+    "speckit:upgrade": "specify integration upgrade codex && specify integration upgrade claude"
+  }
+}

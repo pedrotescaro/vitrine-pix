@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 256" role="img" aria-label="Vitrine Pix">
+  <title>Vitrine Pix</title>
+  <defs>
+    <linearGradient id="vp-teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22C9B2"/>
+      <stop offset="1" stop-color="#10AE99"/>
+    </linearGradient>
+    <mask id="vp-handle-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect width="256" height="256" fill="#fff"/>
+      <g transform="translate(128 146) rotate(45)">
+        <rect x="-60" y="-60" width="56" height="56" rx="11" fill="#000" stroke="#000" stroke-width="16"/>
+      </g>
+    </mask>
+  </defs>
+  <g id="vp-mark">
+    <path d="M90 112V68a38 38 0 0 1 76 0v44" fill="none" stroke="#13285A" stroke-width="10" mask="url(#vp-handle-gap)"/>
+    <g transform="translate(128 146) rotate(45)" fill="url(#vp-teal)">
+      <rect x="-60" y="-60" width="56" height="56" rx="11"/>
+      <rect x="4" y="-60" width="56" height="56" rx="11"/>
+      <rect x="-60" y="4" width="56" height="56" rx="11"/>
+      <rect x="4" y="4" width="56" height="56" rx="11"/>
+    </g>
+  </g>
+  <text x="282" y="178" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="124" font-weight="700" letter-spacing="-2" fill="#13285A">Vitrine<tspan dx="6" font-style="italic" font-weight="800" fill="#14B8A3">Pix</tspan></text>
+</svg>

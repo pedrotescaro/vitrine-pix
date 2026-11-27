@@ -1,0 +1,25 @@
+name: Feature
+description: Nova feature, insumo para o Specify do Spec Kit
+labels: [feature]
+body:
+  - type: textarea
+    id: specify
+    attributes:
+      label: Specify (o quê e por quê)
+      description: Descreva o comportamento do ponto de vista do usuário. Sem tecnologia.
+    validations:
+      required: true
+  - type: textarea
+    id: clarify
+    attributes:
+      label: Clarify (respostas já conhecidas)
+      description: Limites, regras e decisões que já estão claras.
+  - type: textarea
+    id: plan
+    attributes:
+      label: Plan (notas técnicas)
+      description: Complementos à base técnica em docs/speckit/plan-base.md.
+  - type: textarea
+    id: fora
+    attributes:
+      label: Fora do escopo
