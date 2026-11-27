@@ -1,6 +1,7 @@
 # CI: roda em todo push e pull request.
-# Falha se o lint, a formatação, os tipos ou os testes quebrarem.
-# O serviço Postgres para testes de integração entra na Fase 2 (tasks.md, T052).
+# Falha se o lint, a formatação, os tipos ou os testes (unitários e de integração) quebrarem.
+# Os testes de integração usam um Postgres de serviço; o gateway é sempre simulado (nock).
+# O smoke test contra o staging real NÃO roda aqui (precisa de token pessoal).
 name: CI
 
 on:
@@ -19,9 +20,24 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: vitrine_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d vitrine_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
-      # Valor fictício: o `prisma generate` não conecta no banco, só lê o schema.
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      # O `prisma generate` só lê o schema; os testes de integração usam DATABASE_URL_TEST.
+      DATABASE_URL: postgresql://app:app@localhost:5432/vitrine_test
+      DATABASE_URL_TEST: postgresql://app:app@localhost:5432/vitrine_test
     steps:
       - uses: actions/checkout@v4
 
@@ -35,6 +51,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
+      # Unitários + integração (o global-setup aplica as migrations no banco de teste).
       - run: npm test
 
   docker:
