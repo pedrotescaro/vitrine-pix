@@ -1,0 +1,46 @@
+# CI: roda em todo push e pull request.
+# Falha se o lint, a formatação, os tipos ou os testes quebrarem.
+# O serviço Postgres para testes de integração entra na Fase 2 (tasks.md, T052).
+name: CI
+
+on:
+  push:
+    branches: [main, "[0-9][0-9][0-9]-*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Valor fictício: o `prisma generate` não conecta no banco, só lê o schema.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+
+  docker:
+    # Garante que a imagem continua compilando.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t vitrine-pix:ci .
