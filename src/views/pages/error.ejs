@@ -1,0 +1,14 @@
+<%#
+  Página de erro, renderizada pelo errorHandler quando um navegador pede HTML.
+  Recebe `pageTitle`, `status` (código HTTP) e `message` (texto amigável, nunca detalhes internos).
+%>
+<%- include("../partials/head") %>
+
+<section class="error-page">
+  <p class="error-page__code"><%= status %></p>
+  <h1><%= pageTitle %></h1>
+  <p><%= message %></p>
+  <a class="button button--primary" href="/">Ir para a página inicial</a>
+</section>
+
+<%- include("../partials/foot") %>

@@ -12,7 +12,7 @@
     "speckit:upgrade": "specify integration upgrade codex && specify integration upgrade claude",
     "dev": "tsx watch --clear-screen=false src/server.ts",
     "predev": "prisma generate",
-    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "build": "prisma generate && tsc -p tsconfig.build.json && npm run build:assets",
     "start": "node dist/src/server.js",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -29,13 +29,16 @@
     "gateway:samples": "tsx scripts/gateway-samples.ts",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "test:smoke": "vitest run --project smoke"
+    "test:smoke": "vitest run --project smoke",
+    "build:assets": "node --input-type=module -e \"import { cpSync } from 'node:fs'; for (const dir of ['views', 'public']) cpSync('src/' + dir, 'dist/src/' + dir, { recursive: true });\""
   },
   "type": "module",
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "ejs": "7.0.2",
     "express": "5.3.0",
+    "express-rate-limit": "8.7.5",
     "helmet": "8.3.0",
     "pino": "10.4.0",
     "pino-http": "11.0.0",

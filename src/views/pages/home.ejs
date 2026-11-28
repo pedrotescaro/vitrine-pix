@@ -1,0 +1,30 @@
+<%#
+  Vitrine (GET /). Recebe `products`: ProductDto[] (só ativos, ordenados por título).
+%>
+<%- include("../partials/head") %>
+
+<section class="hero">
+  <h1>Produtos digitais com pagamento via Pix</h1>
+  <p>E-books, cursos curtos e templates. Escolha um produto e pague em segundos.</p>
+</section>
+
+<% if (products.length === 0) { %>
+  <p class="empty-state">Nenhum produto disponível no momento. Volte mais tarde.</p>
+<% } else { %>
+  <ul class="product-grid" aria-label="Produtos">
+    <% for (const product of products) { %>
+      <li class="card product-card">
+        <h2 class="product-card__title">
+          <a href="/produtos/<%= product.slug %>"><%= product.title %></a>
+        </h2>
+        <p class="product-card__summary"><%= summarize(product.description) %></p>
+        <p class="product-card__price"><%= formatBRL(product.priceCents) %></p>
+        <a class="button button--secondary" href="/produtos/<%= product.slug %>" aria-hidden="true" tabindex="-1">
+          Ver produto
+        </a>
+      </li>
+    <% } %>
+  </ul>
+<% } %>
+
+<%- include("../partials/foot") %>

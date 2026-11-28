@@ -7,6 +7,7 @@
  */
 import { pino } from "pino";
 import { createApp } from "../../src/app.js";
+import type { RateLimitOptions } from "../../src/middlewares/rate-limit.js";
 import { JuntosSeFazGateway } from "../../src/gateways/juntosefaz.gateway.js";
 import { createPrismaClient } from "../../src/lib/prisma.js";
 import { testDatabaseUrl } from "./helpers-env.js";
@@ -18,16 +19,23 @@ export const prisma = createPrismaClient(testDatabaseUrl());
 
 const silentLogger = pino({ level: "silent" });
 
-/**
- * App de teste. `fetch` pode ser trocado para simular um gateway que não responde:
- * o nock (v15) não aplica `.delay()` ao `fetch` nativo, então o timeout é testado assim.
- */
-export function buildTestApp(options: { fetch?: typeof fetch } = {}) {
+interface TestAppOptions {
+  /**
+   * Troca o `fetch` do adapter para simular um gateway que não responde:
+   * o nock (v15) não aplica `.delay()` ao `fetch` nativo, então o timeout é testado assim.
+   */
+  fetch?: typeof fetch;
+  /** Limite de compras por janela. Padrão alto, para o rate limit não interferir nos outros testes. */
+  paymentRateLimit?: RateLimitOptions;
+}
+
+export function buildTestApp(options: TestAppOptions = {}) {
   return createApp({
     logger: silentLogger,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
     },
+    paymentRateLimit: options.paymentRateLimit ?? { windowMs: 60_000, limit: 1000 },
     prisma,
     gateway: new JuntosSeFazGateway({
       baseUrl: GATEWAY_BASE_URL,

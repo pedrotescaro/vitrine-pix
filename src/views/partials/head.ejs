@@ -1,0 +1,31 @@
+<%#
+  Abertura de todas as páginas: <head>, cabeçalho com o logo e início do <main>.
+  Recebe `pageTitle`. Fechado por partials/foot.ejs.
+  Regra dos templates: dados sempre com a tag de saída escapada (sinal de igual), que
+  troca < e > por entidades e evita XSS. A tag sem escape (sinal de menos) só é usada
+  para incluir partials. (Não dá para escrever as tags aqui: o fechamento delas
+  encerraria este comentário.)
+%>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title><%= pageTitle %> · Vitrine Pix</title>
+    <meta name="description" content="Loja de produtos digitais com pagamento via Pix." />
+    <link rel="icon" href="/img/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/app.css?v=<%= assetVersion %>" />
+  </head>
+  <body>
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="site-header__brand" href="/" aria-label="Vitrine Pix, página inicial">
+          <img src="/img/logo.svg" alt="Vitrine Pix" width="180" height="51" />
+        </a>
+        <nav aria-label="Principal">
+          <a href="/">Produtos</a>
+        </nav>
+      </div>
+    </header>
+    <main id="conteudo" class="container" tabindex="-1">

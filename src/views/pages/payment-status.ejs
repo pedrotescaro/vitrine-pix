@@ -1,0 +1,67 @@
+<%#
+  Status do pagamento (GET /pagamentos/:id).
+  Recebe:
+    payment  PaymentDto (sem e-mail do comprador)
+    status   statusView(payment.status): rótulo, tom e mensagem
+    failure  explicação do motivo quando FAILED, senão null
+
+  `data-payment-id` e `data-settled` alimentam o /js/payment-status.js, que consulta a API
+  a cada 5 s enquanto o pagamento estiver pendente e recarrega a página quando o status muda.
+%>
+<%- include("../partials/head") %>
+
+<p class="breadcrumb"><a href="/">← Voltar para a loja</a></p>
+
+<section
+  class="card payment"
+  aria-labelledby="payment-title"
+  data-payment-id="<%= payment.id %>"
+  data-settled="<%= payment.isSettled %>"
+>
+  <header class="payment__header">
+    <h1 id="payment-title"><%= payment.product.title %></h1>
+    <p class="payment__amount"><%= formatBRL(payment.amountCents) %></p>
+  </header>
+
+  <p class="payment__status">
+    Status: <%- include("../partials/status-badge", { status }) %>
+  </p>
+  <p class="payment__message"><%= status.message %></p>
+
+  <% if (payment.status === "PENDING" && payment.pixCode) { %>
+    <div class="pix">
+      <label class="pix__label" for="pix-code">Código Pix copia e cola</label>
+      <textarea id="pix-code" class="pix__code" readonly rows="3" spellcheck="false"><%= payment.pixCode %></textarea>
+      <div class="pix__actions">
+        <button class="button button--primary" type="button" data-copy-target="pix-code">
+          Copiar código Pix
+        </button>
+        <span class="pix__feedback" role="status" aria-live="polite" data-copy-feedback></span>
+      </div>
+      <p class="hint">Ambiente de testes: este código é simulado e não pode ser pago.</p>
+    </div>
+
+    <div class="auto-refresh" data-auto-refresh>
+      <p class="hint" role="status" aria-live="polite" data-auto-refresh-status>
+        Atualizando automaticamente a cada 5 segundos.
+      </p>
+      <button class="button button--secondary" type="button" data-reload hidden>
+        Recarregar status
+      </button>
+    </div>
+  <% } %>
+
+  <% if (failure) { %>
+    <div class="alert alert--danger">
+      <p><%= failure %></p>
+    </div>
+  <% } %>
+
+  <% if (["FAILED", "DECLINED", "EXPIRED", "CANCELLED"].includes(payment.status)) { %>
+    <a class="button button--primary" href="/produtos/<%= payment.product.slug %>">Tentar novamente</a>
+  <% } %>
+
+  <p class="payment__meta">Pedido <code><%= payment.id %></code></p>
+</section>
+
+<%- include("../partials/foot", { scripts: ["/js/copy-pix.js", "/js/payment-status.js"] }) %>

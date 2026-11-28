@@ -1,0 +1,5 @@
+<%#
+  Selo de status do pagamento (T043). Recebe `status` = statusView(...) de view-helpers.ts.
+  Sempre com texto, nunca só cor (acessibilidade, spec FR-009).
+%>
+<span class="badge badge--<%= status.tone %>"><%= status.label %></span>

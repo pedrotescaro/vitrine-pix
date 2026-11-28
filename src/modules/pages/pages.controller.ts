@@ -1,0 +1,166 @@
+/**
+ * Controller das páginas (SSR com EJS). Contrato em specs/001-checkout-pix/contracts/pages.md.
+ *
+ * Como os controllers da API, este só traduz HTTP: lê a requisição, chama os services
+ * (os MESMOS usados pela API) e escolhe o que renderizar. Nenhuma regra de pagamento
+ * fica aqui, por isso página e API se comportam igual.
+ *
+ * ⚠️ Nunca confie no front-end: o formulário só manda nome e e-mail. O produto vem
+ * do slug da URL, e o preço vem do banco, dentro do PaymentService.
+ */
+import type { Request, RequestHandler } from "express";
+import { AppError } from "../../errors/app-error.js";
+import { createPaymentSchema, paymentIdParamsSchema } from "../payments/payment.schemas.js";
+import type { PaymentService } from "../payments/payment.service.js";
+import { productSlugParamsSchema } from "../products/product.schemas.js";
+import type { ProductDto, ProductService } from "../products/product.service.js";
+import { failureMessage, statusView } from "./view-helpers.js";
+
+export interface PagesDependencies {
+  products: ProductService;
+  payments: PaymentService;
+}
+
+/** O que o comprador digitou, devolvido ao formulário quando há erro (spec FR-015). */
+interface PurchaseFormValues {
+  customerName: string;
+  customerEmail: string;
+}
+
+/** Erro geral do formulário (ex.: gateway fora), com link para o pagamento que falhou. */
+interface PurchaseFormError {
+  message: string;
+  paymentId?: string;
+}
+
+interface ProductPageModel {
+  product: ProductDto;
+  values: PurchaseFormValues;
+  /** Mensagem de erro por campo, mostrada ao lado de cada input. */
+  fieldErrors: Partial<Record<keyof PurchaseFormValues, string>>;
+  formError: PurchaseFormError | null;
+}
+
+const EMPTY_FORM: PurchaseFormValues = { customerName: "", customerEmail: "" };
+
+/**
+ * Lê um campo do formulário como texto. Campo repetido (`?a=1&a=2`) ou ausente vira "".
+ * O body de formulário é controlado pelo cliente: nunca assumir o tipo.
+ */
+function formField(req: Request, name: keyof PurchaseFormValues): string {
+  const body: unknown = req.body;
+  if (typeof body !== "object" || body === null) return "";
+  const value: unknown = (body as Record<string, unknown>)[name];
+  return typeof value === "string" ? value : "";
+}
+
+/** Slug inválido ou produto inexistente/inativo: o mesmo 404, sem revelar a diferença. */
+async function findProduct(products: ProductService, params: unknown): Promise<ProductDto> {
+  const parsed = productSlugParamsSchema.safeParse(params);
+  if (!parsed.success) {
+    throw new AppError(404, "product_not_found", "Produto indisponível.");
+  }
+  return products.getActiveBySlug(parsed.data.slug);
+}
+
+/** O `paymentId` que o PaymentService anexa aos erros de gateway (details: [{ paymentId }]). */
+function failedPaymentId(error: AppError): string | undefined {
+  const detail: unknown = error.details[0];
+  if (typeof detail === "object" && detail !== null && "paymentId" in detail) {
+    return typeof detail.paymentId === "string" ? detail.paymentId : undefined;
+  }
+  return undefined;
+}
+
+export function createPagesController({ products, payments }: PagesDependencies) {
+  /** GET / — vitrine. */
+  const home: RequestHandler = async (_req, res) => {
+    res.render("pages/home", {
+      pageTitle: "Produtos digitais",
+      products: await products.listActive(),
+    });
+  };
+
+  /** GET /produtos/:slug — detalhe + formulário vazio. */
+  const showProduct: RequestHandler = async (req, res) => {
+    const product = await findProduct(products, req.params);
+    res.render("pages/product", {
+      pageTitle: product.title,
+      product,
+      values: EMPTY_FORM,
+      fieldErrors: {},
+      formError: null,
+    } satisfies ProductPageModel & { pageTitle: string });
+  };
+
+  /** POST /produtos/:slug/comprar — valida, cria o pagamento e redireciona. */
+  const purchase: RequestHandler = async (req, res) => {
+    const product = await findProduct(products, req.params);
+    const values: PurchaseFormValues = {
+      customerName: formField(req, "customerName"),
+      customerEmail: formField(req, "customerEmail"),
+    };
+    const renderForm = (status: number, model: Omit<ProductPageModel, "product" | "values">) => {
+      res.status(status).render("pages/product", {
+        pageTitle: product.title,
+        product,
+        values,
+        ...model,
+      } satisfies ProductPageModel & { pageTitle: string });
+    };
+
+    // Mesmo schema da API. O productId vem do banco (pelo slug), nunca do formulário.
+    const parsed = createPaymentSchema.safeParse({ productId: product.id, ...values });
+    if (!parsed.success) {
+      const fieldErrors: ProductPageModel["fieldErrors"] = {};
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0];
+        // Guarda só a primeira mensagem de cada campo (a mais relevante).
+        if ((field === "customerName" || field === "customerEmail") && !fieldErrors[field]) {
+          fieldErrors[field] = issue.message;
+        }
+      }
+      // 422: o servidor entendeu o pedido, mas os dados não passaram na validação.
+      renderForm(422, { fieldErrors, formError: null });
+      return;
+    }
+
+    try {
+      const payment = await payments.createPayment(parsed.data);
+      // 303 See Other: depois de um POST, o navegador faz GET na página de status.
+      // Recarregar a página de status não reenvia o formulário (padrão Post/Redirect/Get).
+      res.redirect(303, `/pagamentos/${payment.id}`);
+    } catch (error) {
+      // Falhas esperadas da cobrança (gateway fora, valor recusado): volta ao formulário
+      // com um aviso, sem perder o que foi digitado. O resto segue para o errorHandler.
+      if (error instanceof AppError && (error.status >= 500 || error.code === "invalid_amount")) {
+        const paymentId = failedPaymentId(error);
+        renderForm(error.status, {
+          fieldErrors: {},
+          formError: { message: error.message, ...(paymentId && { paymentId }) },
+        });
+        return;
+      }
+      throw error;
+    }
+  };
+
+  /** GET /pagamentos/:id — status com Pix copiável e atualização automática. */
+  const showPayment: RequestHandler = async (req, res) => {
+    const parsed = paymentIdParamsSchema.safeParse(req.params);
+    if (!parsed.success) {
+      // Id malformado não pode existir: para o comprador, é o mesmo que não encontrado.
+      throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
+    }
+    const payment = await payments.getPayment(parsed.data.id);
+
+    res.render("pages/payment-status", {
+      pageTitle: `Pagamento: ${payment.product.title}`,
+      payment,
+      status: statusView(payment.status),
+      failure: payment.status === "FAILED" ? failureMessage(payment.failureReason) : null,
+    });
+  };
+
+  return { home, showProduct, purchase, showPayment };
+}

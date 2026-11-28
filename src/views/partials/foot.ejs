@@ -1,0 +1,18 @@
+<%#
+  Fechamento de todas as páginas. Recebe opcionalmente `scripts`: lista de arquivos JS
+  de /public/js que a página precisa. Sem JS inline: a CSP só permite scripts do próprio site.
+%>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <p>
+          Vitrine Pix · Desafio técnico com o gateway Juntos Se Faz em <strong>ambiente de testes</strong>:
+          nenhum pagamento é real.
+        </p>
+      </div>
+    </footer>
+    <% for (const src of (typeof scripts !== "undefined" ? scripts : [])) { %>
+    <script src="<%= src %>?v=<%= assetVersion %>" defer></script>
+    <% } %>
+  </body>
+</html>
