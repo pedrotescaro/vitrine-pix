@@ -37,10 +37,11 @@ O domínio conversa com o produto real da empresa: uma plataforma de venda de pr
 
 Planejadas (marcadas conforme forem entregues):
 
-- [ ] Catálogo de produtos e página de detalhe
+- [x] Catálogo de produtos e página de detalhe (Fase 3)
 - [x] API de produtos e de pagamentos: criação no gateway, consulta e validação (Fase 2)
-- [ ] Checkout Pix: formulário, validação, criação do pagamento no gateway
-- [ ] Página de status com código Pix copiável e atualização automática a cada 5 s
+- [x] Checkout Pix: formulário com validação no navegador e no servidor, erros ao lado dos campos, proteção contra clique duplo (Fase 3)
+- [x] Página de status com código Pix copiável e atualização automática a cada 5 s (Fase 3)
+- [x] Limite de tentativas de compra por IP (rate limit) e página de erro amigável (Fase 3)
 - [ ] Cadastro, login e logout com sessão segura
 - [ ] "Minhas compras" com linha do tempo de eventos de cada pagamento
 - [ ] Atualizar status (reconciliação com o gateway) e cancelamento de pagamento pendente
@@ -48,7 +49,15 @@ Planejadas (marcadas conforme forem entregues):
 - [ ] Modo demonstração: simular aprovação, recusa ou expiração
 - [ ] API REST documentada em `/docs` (OpenAPI)
 
-Prints e GIF _(a preencher)_.
+### Prints
+
+| Vitrine                                          | Produto e checkout                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| ![Vitrine com os produtos](docs/img/vitrine.png) | ![Página do produto com o formulário de compra](docs/img/produto.png) |
+
+| Status do pagamento (atualiza sozinho)                                              | Página de erro                                |
+| ----------------------------------------------------------------------------------- | --------------------------------------------- |
+| ![Página de status com o código Pix e o botão copiar](docs/img/status-pendente.png) | ![Página 404 amigável](docs/img/erro-404.png) |
 
 ## Tecnologias
 
@@ -160,6 +169,29 @@ Detalhes e suposições em [docs/DECISIONS.md](docs/DECISIONS.md).
 
 Quando o gateway falha, o pagamento fica `FAILED` com o motivo e a resposta traz o `paymentId` para consulta.
 
+## Páginas
+
+Renderizadas no servidor com EJS (sem framework de front-end). Contrato em [specs/001-checkout-pix/contracts/pages.md](specs/001-checkout-pix/contracts/pages.md).
+
+| Rota                           | O que faz                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /`                        | vitrine com os produtos ativos                                                                                                  |
+| `GET /produtos/:slug`          | detalhe do produto e formulário de compra (nome e e-mail)                                                                       |
+| `POST /produtos/:slug/comprar` | valida, cria o pagamento e redireciona para o status (303). Com erro, volta ao formulário com as mensagens e o que foi digitado |
+| `GET /pagamentos/:id`          | status com o código Pix copiável; consulta a API a cada 5 s enquanto estiver pendente                                           |
+
+Como o front-end funciona:
+
+- **Mesma regra de negócio da API.** As páginas usam os mesmos services que a API (`ProductService`, `PaymentService`), então o comportamento é idêntico.
+- **JavaScript mínimo, só onde ajuda.** Três arquivos pequenos em `src/public/js/`, sem biblioteca:
+  - `checkout-form.js` desabilita o botão e mostra "Processando..." no envio;
+  - `copy-pix.js` copia o código Pix, com feedback e alternativa quando o navegador não permite copiar;
+  - `payment-status.js` faz o polling e recarrega a página quando o status muda.
+    Sem JavaScript, a página continua funcionando: só não se atualiza sozinha.
+- **Post/Redirect/Get.** Depois do `POST` de compra o navegador é redirecionado (303) para a página de status, então recarregar a página não reenvia o formulário.
+- **Acessibilidade.** Status com texto e cor, `label` em todos os campos, erros ligados ao campo (`aria-describedby`, `aria-invalid`), feedback anunciado por `aria-live`, foco visível, link "pular para o conteúdo" e área de toque de 44 px.
+- **Responsivo.** Mobile first, com um breakpoint em 768 px.
+
 ## API
 
 Base: `http://localhost:3000/api/v1`. Valores em centavos.
@@ -212,6 +244,9 @@ Resposta de um pagamento:
 - **O status de um pagamento só muda pelo back-end**, passando pela máquina de estados.
 - **Erros não vazam detalhes internos:** sem stack trace, sem mensagem crua do gateway e sem token.
 - **Cabeçalhos de segurança** com helmet, e logs com redação de `authorization`, `cookie`, token, senha e e-mail.
+- **Content Security Policy:** o navegador só executa scripts e CSS do próprio site. Por isso não há `<script>` nem estilo inline nas páginas.
+- **Sem XSS nas páginas:** todo dado é escrito com a tag de saída escapada do EJS, que troca `<` e `>` por entidades. Um teste envia `<script>` no nome e confere que a página devolve o texto escapado.
+- **Rate limit da compra:** 10 tentativas por minuto por IP, somando a API e o formulário. Protege a cota do gateway (120 req/min para o servidor inteiro) contra abuso.
 
 ## Desenvolvimento orientado a especificação
 
@@ -244,7 +279,8 @@ Para reinstalar o Spec Kit numa máquina nova (requer `git` e `uv`): `npm run sp
 | 27/11/2026 | Fase 1, base       | Feature 001 especificada no Spec Kit (spec, plano, pesquisa, modelo de dados, contratos, tarefas). TypeScript + Express 5, configuração validada com Zod, logs com pino, tratamento de erros único, `/health`, Prisma 7 com migration e seed, Docker multi-stage, Compose, CI e 19 testes. |
 | 27/11/2026 | Fase 0, gateway    | Token de staging e script `npm run gateway:samples`, que grava as respostas reais em `docs/gateway/samples.md`. Descoberta: ao contrário dos exemplos da documentação, o `id` real muda a cada criação.                                                                                    |
 | 27/11/2026 | Fase 2, pagamentos | Adapter da Juntos Se Faz (timeout, retry com backoff, tradução de status e erros), máquina de estados, API de produtos e de pagamentos, testes de integração com banco real e gateway simulado, Postgres na CI e smoke test contra o staging. 160 testes.                                  |
-| _próximo_  | Fase 3, páginas    | Vitrine, detalhe e checkout em EJS, página de status com Pix copiável e atualização automática.                                                                                                                                                                                            |
+| 27/11/2026 | Fase 3, páginas    | Vitrine, detalhe e checkout em EJS, página de status com Pix copiável e atualização automática, página de erro HTML, rate limit da compra, CSS responsivo e acessível, prints. 194 testes. Feature 001 completa (56 de 56 tarefas).                                                        |
+| _próximo_  | Feature 002        | Contas de usuário, sessão, CSRF e "Minhas compras".                                                                                                                                                                                                                                        |
 
 ## Uso de inteligência artificial
 
@@ -259,6 +295,7 @@ O desafio permite IA e pede que o uso seja explicado aqui. Registro detalhado po
 - **Ferramentas:** instalação do `uv` e do Spec Kit e conferência da configuração gerada.
 - **Identidade visual:** o Claude Code redesenhou em SVG a imagem do logo que eu forneci (ícone e versão para fundo escuro). _(Se a imagem original também foi feita com IA, informar aqui qual ferramenta.)_
 - **Fase 0 (gateway):** o Claude Code escreveu `scripts/gateway-samples.ts`, que chama o staging com o meu token (lido do `.env`, nunca impresso) e grava as respostas reais. Eu criei a conta e gerei o token.
+- **Fase 3 (páginas):** testes das páginas escritos primeiro e vistos falhando; depois templates EJS, CSS, os três scripts do navegador, a página de erro HTML no `errorHandler` e o rate limit, feitos pelo Claude Code. Conferi no navegador (desktop e celular) a compra completa com o gateway real, o botão copiar, a atualização automática e o clique duplo.
 - **Fase 2 (pagamentos):** testes escritos primeiro e vistos falhando; depois adapter do gateway, máquina de estados, módulos de produtos e pagamentos, testes de integração e CI com Postgres, feitos pelo Claude Code seguindo `tasks.md`.
 - **Fase 1 (base):** geração da spec, do plano e das tarefas da feature 001 com o Spec Kit; código da base (config, logger, erros, `/health`, Prisma, Docker, CI) e testes, feitos pelo Claude Code seguindo `tasks.md`.
 - **Documentação:** este README.

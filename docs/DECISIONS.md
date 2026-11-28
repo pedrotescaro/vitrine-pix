@@ -115,3 +115,31 @@ Encontradas na prática: (1) resposta montada por função (`.reply(201, () => .
 ## 2026-11-27: Gravação de status com trava otimista
 
 A mudança de status usa `updateMany({ where: { id, status: from } })` dentro de uma transação que também grava o `PaymentEvent`. Se outro processo mudou o status antes (ex.: um webhook na feature 003), nenhuma linha é atualizada e respondemos 409 em vez de sobrescrever.
+
+## 2026-11-27: Páginas usam os mesmos services da API
+
+O `pages.controller.ts` chama `ProductService` e `PaymentService`, os mesmos da API. A regra de negócio (preço do banco, PENDING antes do gateway, FAILED em erro) existe num lugar só, e página e API não divergem. O controller das páginas só decide o que renderizar.
+
+## 2026-11-27: Polling recarrega a página em vez de atualizar o DOM
+
+Quando a API diz `isSettled: true`, o `payment-status.js` recarrega a página e o servidor renderiza o novo estado. Assim os textos e as cores de cada status ficam só em `view-helpers.ts`, sem uma cópia em JavaScript para manter sincronizada. Custo: um recarregamento por pagamento, uma única vez.
+
+## 2026-11-27: CSRF e mensagens flash ficam para a feature 002
+
+Nesta feature não há conta nem sessão. Um ataque CSRF no formulário de compra só criaria um pagamento com nome e e-mail escolhidos pelo próprio atacante, sem afetar nenhuma vítima. Com login (feature 002), o CSRF passa a proteger a sessão e entra junto com o `csrf-csrf`. As mensagens flash também dependem de sessão; por enquanto, erros e confirmações aparecem na própria página.
+
+## 2026-11-27: Rate limit de compra em memória, 10 por minuto por IP
+
+Um contador compartilhado entre `POST /api/v1/payments` e `POST /produtos/:slug/comprar`. Protege a cota do gateway (120 req/min para o servidor inteiro). O contador em memória serve para uma instância; com várias, o próximo passo seria um store compartilhado (Redis). O limite é configurável por `createApp` (os testes usam valores próprios).
+
+## 2026-11-27: CSP sem `upgrade-insecure-requests`
+
+A política padrão do helmet manda o navegador trocar `http` por `https` nos recursos da página, o que quebra CSS e JS em `http://localhost`. Desliguei só essa diretiva. Em produção o site roda em HTTPS e o HSTS do helmet já força o redirecionamento.
+
+## 2026-11-27: Versão nos arquivos estáticos (`?v=`)
+
+CSS e JS ficam 1 hora em cache no navegador. Encontrado na prática: depois de mudar o CSS, o navegador continuou com o arquivo antigo. Agora os links levam `?v=<versão>`, gerada a cada subida do servidor, então um deploy novo força o download.
+
+## 2026-11-27: Templates sem lógica de texto
+
+Rótulos, tons e mensagens de status, mensagens de falha e o resumo da descrição ficam em `src/modules/pages/view-helpers.ts`, com testes unitários. Os templates EJS só montam a marcação. Cuidado registrado: comentário EJS não pode conter a sequência de fechamento de tag, porque ela encerra o comentário (aconteceu no `head.ejs`).

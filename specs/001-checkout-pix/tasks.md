@@ -103,11 +103,11 @@ description: "Lista de tarefas da feature 001 (Checkout Pix)"
 
 ### Implementação da US1 (páginas)
 
-- [ ] T038 [US1] Configurar EJS em src/app.ts e criar src/views/layout.ejs e partials (header com logo, footer, flash)
-- [ ] T039 [P] [US1] Criar src/public/css/app.css (mobile first, um breakpoint em 768 px, cores do logo)
-- [ ] T040 [US1] Implementar src/modules/pages/pages.routes.ts e src/views/pages/home.ejs (vitrine) e product.ejs (detalhe + formulário) (contracts/pages.md)
-- [ ] T041 [US1] Implementar `POST /produtos/:slug/comprar` reutilizando o payment.service e redirecionando 303 para `/pagamentos/:id`
-- [ ] T042 [US1] Criar src/views/pages/payment-status.ejs e src/public/js/copy-pix.js (botão copiar com "Copiado!" e `aria-live`)
+- [x] T038 [US1] Configurar EJS em src/app.ts e criar src/views/layout.ejs e partials (header com logo, footer, flash)
+- [x] T039 [P] [US1] Criar src/public/css/app.css (mobile first, um breakpoint em 768 px, cores do logo)
+- [x] T040 [US1] Implementar src/modules/pages/pages.routes.ts e src/views/pages/home.ejs (vitrine) e product.ejs (detalhe + formulário) (contracts/pages.md)
+- [x] T041 [US1] Implementar `POST /produtos/:slug/comprar` reutilizando o payment.service e redirecionando 303 para `/pagamentos/:id`
+- [x] T042 [US1] Criar src/views/pages/payment-status.ejs e src/public/js/copy-pix.js (botão copiar com "Copiado!" e `aria-live`)
 
 **Checkpoint**: US1 completa de ponta a ponta
 
@@ -119,8 +119,8 @@ description: "Lista de tarefas da feature 001 (Checkout Pix)"
 
 **Independent Test**: mudar o status no banco com a página aberta e ver a mudança em até 5 s
 
-- [ ] T043 [P] [US2] Criar src/views/partials/status-badge.ejs com rótulo e cor por status (contracts/pages.md)
-- [ ] T044 [US2] Criar src/public/js/payment-status.js: polling de 5 s em `GET /api/v1/payments/:id`, para em `isSettled` ou após 10 min e mostra "Recarregar"
+- [x] T043 [P] [US2] Criar src/views/partials/status-badge.ejs com rótulo e cor por status (contracts/pages.md)
+- [x] T044 [US2] Criar src/public/js/payment-status.js: polling de 5 s em `GET /api/v1/payments/:id`, para em `isSettled` ou após 10 min e mostra "Recarregar"
 - [x] T045 [US2] Incluir `isSettled` na resposta de `GET /api/v1/payments/:id` (contracts/http-api.md) e teste em tests/integration/payments.get.test.ts
 
 ---
@@ -131,11 +131,11 @@ description: "Lista de tarefas da feature 001 (Checkout Pix)"
 
 **Independent Test**: enviar e-mail inválido e depois com o gateway fora do ar; ver mensagens e campos preservados
 
-- [ ] T046 [P] [US3] Teste de integração em tests/integration/pages.checkout.test.ts: erro de validação re-renderiza com valores e mensagens (422); falha do gateway mostra aviso geral
-- [ ] T047 [US3] Mostrar erros por campo e o aviso geral em src/views/pages/product.ejs, preservando os valores digitados
-- [ ] T048 [US3] Criar src/public/js/checkout-form.js: desabilita o botão e mostra "Processando..." no envio
-- [ ] T049 [US3] Fazer o errorHandler renderizar src/views/pages/error.ejs quando a requisição pedir HTML
-- [ ] T050 [US3] Rate limit da compra em src/middlewares/rate-limit.ts (express-rate-limit) aplicado em `POST /produtos/:slug/comprar` e `POST /api/v1/payments`
+- [x] T046 [P] [US3] Teste de integração em tests/integration/pages.checkout.test.ts: erro de validação re-renderiza com valores e mensagens (422); falha do gateway mostra aviso geral
+- [x] T047 [US3] Mostrar erros por campo e o aviso geral em src/views/pages/product.ejs, preservando os valores digitados
+- [x] T048 [US3] Criar src/public/js/checkout-form.js: desabilita o botão e mostra "Processando..." no envio
+- [x] T049 [US3] Fazer o errorHandler renderizar src/views/pages/error.ejs quando a requisição pedir HTML
+- [x] T050 [US3] Rate limit da compra em src/middlewares/rate-limit.ts (express-rate-limit) aplicado em `POST /produtos/:slug/comprar` e `POST /api/v1/payments`
 
 ---
 
@@ -153,9 +153,9 @@ description: "Lista de tarefas da feature 001 (Checkout Pix)"
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T054 [P] Revisar acessibilidade (labels, contraste, foco) e responsividade das páginas
-- [ ] T055 Executar todos os cenários de quickstart.md e registrar o resultado
-- [ ] T056 Atualizar README.md, docs/AI_USAGE.md e docs/DECISIONS.md com o que foi feito na feature
+- [x] T054 [P] Revisar acessibilidade (labels, contraste, foco) e responsividade das páginas
+- [x] T055 Executar todos os cenários de quickstart.md e registrar o resultado
+- [x] T056 Atualizar README.md, docs/AI_USAGE.md e docs/DECISIONS.md com o que foi feito na feature
 
 ---
 

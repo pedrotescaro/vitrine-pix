@@ -7,6 +7,15 @@
 | POST   | `/produtos/:slug/comprar` | valida; se houver erro, re-renderiza o formulário com os valores digitados e as mensagens ao lado de cada campo (422). Se der certo, redireciona (303) para `/pagamentos/:id`. Falha do gateway: re-renderiza com um aviso geral e um link para o pagamento que falhou |
 | GET    | `/pagamentos/:id`         | status: produto, valor, código Pix com botão "Copiar código Pix", status em texto e cor; polling a cada 5 s em `GET /api/v1/payments/:id`, parando em status final ou após 10 min                                                                                      |
 
+Comportamentos implementados (Fase 3):
+
+- O formulário só envia nome e e-mail. O produto vem do slug da URL e o preço do banco.
+- Falha de validação: 422. Falha do gateway: status do erro (502, 503, 504) com aviso geral e link para o pagamento que falhou.
+- A página de status para de consultar quando a API devolve `isSettled: true` e então recarrega para mostrar o novo estado.
+- Navegador pedindo uma rota inexistente ou um recurso não encontrado recebe a página de erro HTML (`pages/error.ejs`). A API continua respondendo JSON.
+- `POST /produtos/:slug/comprar` divide com `POST /api/v1/payments` o mesmo limite: 10 por minuto por IP, e acima disso 429.
+- CSS e JS são servidos com `?v=<versão>` (muda a cada subida do servidor) para o cache do navegador não segurar arquivo antigo depois de um deploy.
+
 Regras de interface:
 
 - Mobile first, um breakpoint (≥ 768 px).
