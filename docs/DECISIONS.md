@@ -232,3 +232,10 @@ As alternativas e o papel de cada dependência estão na [pesquisa da feature](.
 - A compatibilidade de migração é comprovada em dois estados: banco vazio e banco com as migrations da 001, produto, pagamento sem dono e evento. O segundo cenário é inicializado pelo Compose e precisa preservar o pagamento legado com `user_id = NULL`.
 - O navegador recebe um `PaymentGateway` simulado por injeção no `createApp`. Assim o fluxo visual cobre sessão, histórico e privacidade sem depender de token, rede externa ou comportamento instável do staging.
 - As capturas oficiais usam JPEG, o formato produzido pelo navegador de validação, e ficam em `docs/img/` nas larguras de 1280 px e 375 px. Nenhuma biblioteca de navegador foi adicionada ao projeto.
+
+## 2026-11-28 · Dependências da documentação navegável (feature 003)
+
+- **Interface** `swagger-ui-express` 5.0.1 serve a referência da API dentro do próprio Express, em `/docs`. Os tipos vêm de `@types/swagger-ui-express` 4.1.8, só em desenvolvimento.
+- **Contrato** `yaml` 2.9.1 lê `docs/openapi.yaml` uma vez na subida, para que a página e o arquivo publicado em `/openapi.yaml` saiam da mesma fonte. O pacote já estava na árvore como dependência do Vite; agora é dependência direta, com versão fixa.
+- **Validação** Um teste descartável compilou os imports com TypeScript 6.0.3 e leu YAML em `node:24-alpine`. No Node 24 local, os dois pacotes carregaram como ESM, e lint, typecheck, build e os 260 testes passaram com as versões instaladas.
+- **Alternativa sem dependência** Uma página HTML própria também atenderia à navegação, mas eu teria que manter um renderizador de operações e esquemas ao lado do contrato. Com o contrato em JSON, o `yaml` seria dispensável, mas o YAML é mais legível para revisar à mão.
