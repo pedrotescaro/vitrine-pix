@@ -10,7 +10,7 @@
   Desafio técnico para Desenvolvedor(a) Full Stack Júnior (Node.js).
 </p>
 
-> **Status em desenvolvimento.** Vitrine, checkout Pix, contas, sessões e histórico de compras estão disponíveis. Veja [Andamento](#andamento).
+Para avaliar a entrega, siga a [execução com Docker](#com-docker) e o [roteiro do checkout](#roteiro-do-checkout).
 
 ## Sumário
 
@@ -24,7 +24,6 @@
 - [Desenvolvimento orientado a especificação](#desenvolvimento-orientado-a-especificação)
 - [Andamento](#andamento)
 - [Uso de inteligência artificial](#uso-de-inteligência-artificial)
-- [Aplicação hospedada](#aplicação-hospedada)
 - [Decisões e próximos passos](#decisões-e-próximos-passos)
 
 ## Objetivo
@@ -34,8 +33,6 @@ Permitir que uma pessoa crie conta, escolha um produto digital (e-book, curso cu
 O domínio conversa com o produto real da empresa: uma plataforma de venda de produtos digitais com pagamentos e usuários.
 
 ## Funcionalidades
-
-Planejadas (marcadas conforme forem entregues):
 
 - [x] Catálogo de produtos e página de detalhe (Fase 3)
 - [x] API de produtos e de pagamentos: criação no gateway, consulta e validação (Fase 2)
@@ -108,16 +105,32 @@ As capturas da feature 003 usam uma conta e um gateway fictícios (servidor loca
 
 Pré-requisitos: **Docker** com Compose, ou **Node.js 24** + **PostgreSQL 16**.
 
-### Com Docker (um comando)
+### Com Docker
+
+Na primeira execução, crie o arquivo de configuração local.
 
 ```bash
-cp .env.example .env      # opcional: preencha JUNTOSEFAZ_TOKEN para gerar Pix
+cp .env.example .env
+```
+
+Para gerar um Pix, obtenha seu token no [painel de staging da Juntos Se Faz](https://www.juntosefaz.com.br/gateway/conta) e preencha `JUNTOSEFAZ_TOKEN` no `.env` local. Você pode navegar pelo catálogo com o campo vazio.
+
+```bash
 docker compose up --build
 ```
 
 O container da aplicação aplica as migrations, roda o seed (4 produtos) e sobe em http://localhost:3000. Confira em http://localhost:3000/health.
 
+### Roteiro do checkout
+
+1. Abra a vitrine, crie uma conta de teste com dados fictícios e escolha um produto.
+2. Confirme o nome e o e-mail fictícios e clique em **Comprar agora com Pix**. A página mostra o status **Pendente** e o código Pix de teste.
+3. Em **Modo demonstração**, clique em **Aprovar**. Confira o status **Aprovado** e o registro na linha do tempo.
+4. Abra **Minhas compras** para consultar o pagamento no histórico. A referência da API fica em http://localhost:3000/docs.
+
 ### Sem Docker (desenvolvimento)
+
+Use a mesma configuração de token descrita na [execução com Docker](#com-docker).
 
 ```bash
 cp .env.example .env
@@ -153,6 +166,7 @@ Copie `.env.example` para `.env`. O `.env` nunca vai para o repositório.
 | `NODE_ENV`              | `development`, `test` ou `production`                         |
 | `PORT`                  | porta HTTP (padrão 3000)                                      |
 | `TRUST_PROXY_HOPS`      | saltos de proxy confiável. Use `0` em acesso direto (padrão)  |
+| `LOG_LEVEL`             | nível dos logs (padrão `info`)                                |
 | `DATABASE_URL`          | conexão do PostgreSQL                                         |
 | `DATABASE_URL_TEST`     | banco separado para os testes de integração                   |
 | `SESSION_SECRET`        | assina o cookie de sessão; use uma string longa e aleatória   |
@@ -174,6 +188,8 @@ Referência técnica completa em [docs/gateway/juntosefaz.md](docs/gateway/junto
 
 O gateway foi validado com requisições reais ao staging (`npm run gateway:smoke`). Relatório completo, com respostas sanitizadas e análise, em [docs/gateway/TEST_REPORT.md](docs/gateway/TEST_REPORT.md).
 
+Na revisão da entrega, o roteiro acima foi executado no navegador com uma conta fictícia. O staging gerou o Pix de teste e a aprovação simulada apareceu na linha do tempo e em **Minhas compras**.
+
 | Verificação                                                 | Resultado                                                              |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Conectividade (`/health`, `/balance`)                       | ✅ Operacional                                                         |
@@ -187,12 +203,12 @@ O gateway foi validado com requisições reais ao staging (`npm run gateway:smok
 | Webhooks                                                    | ⚠️ Sem entrega nem assinatura documentadas                             |
 | **Diagnóstico**                                             | **✅ Operacional: 33 de 33 testes reais passaram**                     |
 
-Cada limitação já tem tratamento no back-end do Vitrine Pix (banco como fonte da verdade, máquina de estados, `reference` único, timeout sem retry).
+O PostgreSQL guarda o estado da compra, e o back-end valida cada mudança. Em caso de timeout, o adapter encerra a tentativa sem repetir a criação.
 
 ## Como funciona a integração
 
 1. O preço vem sempre do produto no banco, nunca do navegador.
-2. O pagamento é gravado como `PENDING` **antes** de chamar o gateway. O id dele (UUID) vai como `reference`, o que evita cobrança duplicada.
+2. O pagamento é gravado como `PENDING` **antes** de chamar o gateway. Seu UUID é enviado em `reference` para relacionar a requisição ao pagamento local. O staging pode devolver IDs diferentes em chamadas com a mesma referência.
 3. O valor fica em centavos (inteiro) no banco e só vira decimal dentro do adapter do gateway (`3990` → `39.9`).
 4. O gateway devolve o `pix_code`, que é exibido com botão de copiar.
 5. Toda mudança de status passa pela nossa máquina de estados e gera um registro na linha do tempo (`PaymentEvent`) com a origem: `api`, `webhook`, `poll`, `manual` ou `simulator`.
@@ -378,7 +394,7 @@ Na feature 002, consulte a [especificação](specs/002-contas-historico/spec.md)
 | 27/11/2026 | Especificação        | `docs/SPEC.md` v2, constituição, entradas das features 001 a 003, referência do gateway e registro de decisões.                                                                                                                                                                            |
 | 27/11/2026 | Ferramentas          | Instalação do `uv` e do Spec Kit v1.4.5 (Codex como integração padrão, Claude Code em paralelo, extensão git) e aplicação da constituição.                                                                                                                                                 |
 | 27/11/2026 | Identidade visual    | Logo e ícone em SVG (`src/public/img/`), com versão para fundo escuro.                                                                                                                                                                                                                     |
-| 27/11/2026 | Repositório          | Repositório privado criado no GitHub com o primeiro commit.                                                                                                                                                                                                                                |
+| 27/11/2026 | Repositório          | Repositório criado no GitHub com o primeiro commit.                                                                                                                                                                                                                                        |
 | 27/11/2026 | Fase 1, base         | Feature 001 especificada no Spec Kit (spec, plano, pesquisa, modelo de dados, contratos, tarefas). TypeScript + Express 5, configuração validada com Zod, logs com pino, tratamento de erros único, `/health`, Prisma 7 com migration e seed, Docker multi-stage, Compose, CI e 19 testes. |
 | 27/11/2026 | Fase 0, gateway      | Token de staging e script `npm run gateway:samples`, que grava as respostas reais em `docs/gateway/samples.md`. Descoberta: ao contrário dos exemplos da documentação, o `id` real muda a cada criação.                                                                                    |
 | 27/11/2026 | Fase 2, pagamentos   | Adapter da Juntos Se Faz (timeout, retry com backoff, tradução de status e erros), máquina de estados, API de produtos e de pagamentos, testes de integração com banco real e gateway simulado, Postgres na CI e smoke test contra o staging. 160 testes.                                  |
@@ -400,7 +416,7 @@ O desafio permite IA e pede que o uso seja explicado aqui. Registro detalhado po
 - **Análise:** leitura e resumo do enunciado, da página da vaga e da documentação do gateway.
 - **Especificação:** rascunho da `docs/SPEC.md`, da constituição, das entradas das features, da referência do gateway e das decisões. A IA também apontou inconsistências da documentação do staging (ids repetidos, `GET` demonstrativo, webhooks sem entrega) que mudaram o modelo de dados.
 - **Ferramentas:** instalação do `uv` e do Spec Kit e conferência da configuração gerada.
-- **Identidade visual:** o Claude Code redesenhou em SVG a imagem do logo que eu forneci (ícone e versão para fundo escuro). _(Se a imagem original também foi feita com IA, informar aqui qual ferramenta.)_
+- **Identidade visual:** o Claude Code redesenhou em SVG a imagem do logo que eu forneci (ícone e versão para fundo escuro).
 - **Fase 0 (gateway):** o Claude Code escreveu `scripts/gateway-samples.ts`, que chama o staging com o meu token (lido do `.env`, nunca impresso) e grava as respostas reais. Eu criei a conta e gerei o token.
 - **Validação do gateway:** o Claude Code escreveu `scripts/gateway-smoke.ts` e rodou as requisições reais (com o meu token, lido do `.env` e nunca impresso). A análise do `TEST_REPORT.md` foi escrita a partir dos resultados.
 - **Melhoria da vitrine:** eu forneci as imagens dos produtos e pedi o layout inspirado no Mercado Livre. O Claude Code converteu as imagens para WebP, criou o campo `imageUrl` (migration), a busca (com testes antes), os novos templates, o CSS e o carrossel, e conferiu no navegador em desktop e celular.
@@ -410,15 +426,11 @@ O desafio permite IA e pede que o uso seja explicado aqui. Registro detalhado po
 - **Feature 002 (contas e histórico):** o Codex implementou a migração aditiva, sessão no PostgreSQL, bcrypt, cadastro, login, logout, CSRF, limites, compra associada à conta, histórico paginado e linha do tempo. Os testes de cada história foram escritos e vistos falhando antes do código correspondente.
 - **Validação da feature 002:** o Codex executou lint, Prettier, TypeScript, build, 260 testes, migração pelo Compose em banco vazio e em banco com compra legada, além do fluxo em navegador com duas contas, teclado e larguras de 1280 px e 375 px. As capturas acima usam somente dados fictícios e gateway simulado.
 - **Feature 003 (webhook e reconciliação):** o Claude Code implementou a tabela de auditoria com índice único parcial, a verificação HMAC sobre os bytes brutos, a idempotência resolvida pelo PostgreSQL, as ações de atualizar, cancelar e simular (API e páginas), o limite de verificação e a documentação OpenAPI. Os testes de cada fase foram escritos e vistos falhando antes do código.
-- **Documentação:** este README.
+- **Revisão da entrega:** o Codex comparou este README com o enunciado oficial, revisou as instruções e conferiu o checkout no navegador com uma conta fictícia no staging.
 
 **Finalidade:** organizar o trabalho antes de escrever código e ganhar tempo em texto e configuração, num prazo de 3 dias úteis.
 
 **Como revisei e testei:** li e ajustei cada documento; conferi as afirmações sobre o gateway contra a documentação oficial e confirmei com chamadas reais na Fase 0 (`docs/gateway/samples.md`); verifiquei a configuração do Spec Kit e a constituição; conferi o SVG renderizado; acompanhei as falhas esperadas dos testes antes das implementações. A feature 002 terminou com 260 testes aprovados, qualidade e build verdes, migrations conferidas em dois estados de banco e fluxo visual revisado em desktop e celular. O histórico detalhado está em [docs/AI_USAGE.md](docs/AI_USAGE.md).
-
-## Aplicação hospedada
-
-_(a preencher)_
 
 ## Decisões e próximos passos
 
