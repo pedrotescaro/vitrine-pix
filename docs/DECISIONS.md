@@ -3,41 +3,143 @@
 Registro curto de decisões e suposições. Formato: data, decisão, motivo, alternativa descartada.
 
 ## 2026-11-27: Gateway Juntos Se Faz em vez de Pagsmile
+
 Motivo: sandbox self-service e documentação pública. Pagsmile exige contato comercial e KYC.
 Alternativa: integrar as duas. Fica como próximo passo via interface `PaymentGateway`.
 
 ## 2026-11-27: Banco próprio como fonte da verdade
+
 Motivo: o staging não persiste dados nem valida transições.
 Consequência: máquina de estados e histórico (`PaymentEvent`) no nosso back-end.
 
 ## 2026-11-27: Assinatura de webhook por HMAC SHA-256 (suposição)
+
 Motivo: a documentação não descreve payload nem assinatura de webhook.
 Decisão: header `x-signature` com HMAC SHA-256 do corpo bruto usando `WEBHOOK_SECRET`. Se o gateway documentar outro formato, trocar só o verificador.
 
 ## 2026-11-27: EJS (SSR) em vez de React/Next
+
 Motivo: EJS é requisito da vaga e SSR reduz trabalho de front no prazo. Interatividade com JS vanilla (polling e copiar código).
 Alternativa: Next.js, que eu já uso no Stacklyst. Descartado para alinhar com a stack da empresa.
 
 ## 2026-11-27: Spec Kit v1.4.5 com Codex (padrão) e Claude Code
+
 Motivo: fluxo spec-driven rastreável; os dois agentes compartilham os mesmos artefatos.
 
 ## 2026-11-27: `gatewayPaymentId` sem índice único; webhook busca por `reference`
+
 Motivo: os exemplos da documentação mostram o mesmo id em todas as criações e o staging não persiste. Um unique quebraria a segunda compra.
 Alternativa: unique no id do gateway. Rever depois da Fase 0 se os ids reais forem únicos.
 
 ## 2026-11-27: Simulador ligado por `ENABLE_SIMULATOR`, não só por `NODE_ENV`
+
 Motivo: o Pix do staging não é pagável e o gateway não entrega webhooks. Sem o simulador, o avaliador nunca vê um pagamento aprovado na demo hospedada.
 Proteção: exige login, só atua em pagamentos do próprio usuário, respeita a máquina de estados e registra `source=simulator`. Em produção real a flag fica `false` e a rota não existe.
 
 ## 2026-11-27: "Atualizar status" como reconciliação defensiva
+
 Motivo: `GET /payments/:id` do staging devolve dados demonstrativos (sempre `pending`). A rota fica pronta para um gateway real e só aplica transições válidas.
 
 ## 2026-11-27: Node.js 24 LTS em vez de 22
+
 Motivo: é a versão instalada na máquina de desenvolvimento e é LTS ativa. Evita diferença entre local, Docker e CI.
 
 ## 2026-11-27: Logo em SVG com texto em fonte do sistema
+
 Motivo: SVG escala sem perder qualidade e serve de favicon e de logo no app. O texto usa Inter/Segoe UI/Arial em vez de curvas, então pode variar um pouco entre máquinas.
 Alternativa: converter o texto em caminhos (paths) num editor vetorial. Fica para a entrega, se der tempo.
 
 ## 2026-11-27: Commits sem coautoria de IA; uso de IA documentado
+
 Motivo: preferência do autor. A transparência exigida pelo desafio fica no README (seção "Uso de inteligência artificial") e em `docs/AI_USAGE.md`.
+
+## 2026-11-27: TypeScript 6.0 em vez de 7.0
+
+Motivo: o TypeScript 7 (reescrito em Go) acabou de sair e o `typescript-eslint` ainda só aceita `<6.1`. Sem isso, o lint com regras de tipo quebraria.
+
+## 2026-11-27: Prisma 7.10.1 (estável) com driver adapter `pg`
+
+Motivo: a tag `latest` do pacote `prisma` aponta para uma release candidate (8.0.0-rc). Uso a última estável. No Prisma 7 a conexão é por driver adapter (`@prisma/adapter-pg`), sem motor binário.
+Consequência: a CLI `prisma` fica em `dependencies` (não em dev), porque a imagem Docker roda `prisma migrate deploy` ao subir.
+
+## 2026-11-27: Override do pacote `effect` para 3.22.5
+
+Motivo: `npm audit` apontou ReDoS (alta) no `effect <=3.22.0`, dependência da CLI do Prisma. O conserto sugerido pelo npm rebaixava o Prisma para a 6. Forcei a versão corrigida da mesma major via `overrides` no package.json: `npm audit` ficou com 0 vulnerabilidades, e migrate e generate continuam funcionando.
+
+## 2026-11-27: Docker Compose como ambiente local de avaliação
+
+Motivo: com `NODE_ENV=production`, o `env.ts` exige o token e recusa os segredos de exemplo, o que bloquearia quem roda a demo direto do `.env.example`. O Compose usa `NODE_ENV=development` por padrão. Um deploy real define `production` com segredos de verdade.
+Proteção extra: o logger só usa o pino-pretty se ele estiver instalado. Na imagem de produção, que não tem o pino-pretty, o log sai em JSON em vez de derrubar o processo.
+
+## 2026-11-27: `createApp(deps)` com injeção de dependência
+
+Motivo: o app recebe logger e checagem de banco prontos (na Fase 2, também o gateway). Testes usam versões falsas e rodam sem banco nem rede. É o mesmo "D" do SOLID usado no `PaymentGateway`.
+
+## 2026-11-27: Corpo grande demais responde 413 `payload_too_large`
+
+Motivo: o contrato inicial juntava JSON malformado e corpo grande no 400 `invalid_request`. O 413 é o status HTTP correto para corpo grande demais. Contrato atualizado.
+
+## Melhoria futura: imagem Docker de ~770 MB
+
+A CLI do Prisma (necessária para `migrate deploy`) traz cerca de 200 MB. Uma opção é rodar as migrations num container separado de "migrate" e tirar a CLI da imagem final.
+
+## 2026-11-27: Fase 0 confirmou ids únicos no staging, mas mantemos sem índice único
+
+Motivo: duas criações reais devolveram ids diferentes, ao contrário dos exemplos da documentação. Mesmo assim o staging não persiste dados nem promete unicidade, então `gatewayPaymentId` continua indexado e sem `@unique`. A identificação segura do pagamento é o nosso `reference` (UUID).
+Evidência: `docs/gateway/samples.md`, gerado por `npm run gateway:samples`.
+
+## 2026-11-27: Timeout do gateway NÃO é repetido
+
+Motivo: se o gateway demorou, ele pode ter criado a cobrança e só não respondeu a tempo. Repetir arriscaria cobrança duplicada. O pagamento fica `FAILED` (`gateway_timeout`) e o comprador pode tentar de novo, o que gera outro pagamento com outro `reference`.
+Só 429 e 5xx são repetidos (até 2 vezes, com espera de 300 ms e 900 ms): nesses casos o gateway disse claramente que não processou.
+Falha de rede (DNS, conexão recusada) vira `gateway_unavailable`, sem retry.
+
+## 2026-11-27: Tradução de status do gateway sem adivinhação
+
+`pending`, `approved`, `declined`, `failed`, `cancelled`, `expired` e `refunded` viram o nosso enum. Os outros status que o staging conhece (`captured`, `confirmed`, `updated`, `deleted`) não existem no nosso modelo: viram erro `bad_request` (500 para o cliente) e são logados. A resposta é validada com Zod (`id` e `status` obrigatórios, `pix_code` opcional), porque a consulta do staging não traz `pix_code` nem `reference`.
+
+## 2026-11-27: `isSettled` na API, em vez de `isFinal`
+
+Motivo: na máquina de estados, APPROVED não é final (ainda pode virar REFUNDED). Mas, para o comprador, a compra já está resolvida, e a página de status deve parar de consultar (spec US2). A API expõe `isSettled` (status diferente de PENDING), e `isFinal` continua existindo na máquina de estados com o sentido estrito. Dois nomes para não misturar dois conceitos. Contrato e tasks atualizados.
+
+## 2026-11-27: Testes separados em unit, integration e smoke
+
+- `unit`: sem banco e sem rede, roda em qualquer lugar.
+- `integration`: app real + banco `vitrine_test` + adapter real com o gateway simulado pelo nock. Um arquivo por vez, porque todos limpam o mesmo banco.
+- `smoke`: chama o staging real, só com token e só quando rodado à mão (`npm run test:smoke`). Fica fora do `npm test` para a suíte não depender de rede nem gastar o limite de 120 req/min.
+
+## 2026-11-27: Limitações do nock 15 com o `fetch` nativo
+
+Encontradas na prática: (1) resposta montada por função (`.reply(201, () => ...)`) trava a requisição; (2) `.delay()` é ignorado. Nos testes, uso respostas fixas e capturo o corpo enviado no matcher. O timeout é testado com um `fetch` falso, que nunca responde e é injetado no adapter (a opção `fetch` existe para isso).
+
+## 2026-11-27: Gravação de status com trava otimista
+
+A mudança de status usa `updateMany({ where: { id, status: from } })` dentro de uma transação que também grava o `PaymentEvent`. Se outro processo mudou o status antes (ex.: um webhook na feature 003), nenhuma linha é atualizada e respondemos 409 em vez de sobrescrever.
+
+## 2026-11-27: Páginas usam os mesmos services da API
+
+O `pages.controller.ts` chama `ProductService` e `PaymentService`, os mesmos da API. A regra de negócio (preço do banco, PENDING antes do gateway, FAILED em erro) existe num lugar só, e página e API não divergem. O controller das páginas só decide o que renderizar.
+
+## 2026-11-27: Polling recarrega a página em vez de atualizar o DOM
+
+Quando a API diz `isSettled: true`, o `payment-status.js` recarrega a página e o servidor renderiza o novo estado. Assim os textos e as cores de cada status ficam só em `view-helpers.ts`, sem uma cópia em JavaScript para manter sincronizada. Custo: um recarregamento por pagamento, uma única vez.
+
+## 2026-11-27: CSRF e mensagens flash ficam para a feature 002
+
+Nesta feature não há conta nem sessão. Um ataque CSRF no formulário de compra só criaria um pagamento com nome e e-mail escolhidos pelo próprio atacante, sem afetar nenhuma vítima. Com login (feature 002), o CSRF passa a proteger a sessão e entra junto com o `csrf-csrf`. As mensagens flash também dependem de sessão; por enquanto, erros e confirmações aparecem na própria página.
+
+## 2026-11-27: Rate limit de compra em memória, 10 por minuto por IP
+
+Um contador compartilhado entre `POST /api/v1/payments` e `POST /produtos/:slug/comprar`. Protege a cota do gateway (120 req/min para o servidor inteiro). O contador em memória serve para uma instância; com várias, o próximo passo seria um store compartilhado (Redis). O limite é configurável por `createApp` (os testes usam valores próprios).
+
+## 2026-11-27: CSP sem `upgrade-insecure-requests`
+
+A política padrão do helmet manda o navegador trocar `http` por `https` nos recursos da página, o que quebra CSS e JS em `http://localhost`. Desliguei só essa diretiva. Em produção o site roda em HTTPS e o HSTS do helmet já força o redirecionamento.
+
+## 2026-11-27: Versão nos arquivos estáticos (`?v=`)
+
+CSS e JS ficam 1 hora em cache no navegador. Encontrado na prática: depois de mudar o CSS, o navegador continuou com o arquivo antigo. Agora os links levam `?v=<versão>`, gerada a cada subida do servidor, então um deploy novo força o download.
+
+## 2026-11-27: Templates sem lógica de texto
+
+Rótulos, tons e mensagens de status, mensagens de falha e o resumo da descrição ficam em `src/modules/pages/view-helpers.ts`, com testes unitários. Os templates EJS só montam a marcação. Cuidado registrado: comentário EJS não pode conter a sequência de fechamento de tag, porque ela encerra o comentário (aconteceu no `head.ejs`).

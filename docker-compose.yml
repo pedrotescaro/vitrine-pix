@@ -1,0 +1,55 @@
+# Sobe a aplicação inteira com um comando: `docker compose up --build`.
+# Só o banco (para rodar o app com `npm run dev`): `docker compose up -d db`.
+#
+# As variáveis vêm do .env (copie de .env.example). DATABASE_URL é sobrescrita
+# aqui para apontar para o serviço `db` da rede interna do Compose.
+#
+# Este Compose é para rodar e avaliar localmente: NODE_ENV fica `development` por padrão,
+# o que aceita os segredos de exemplo e o token vazio. Um deploy real (Render, AWS) define
+# NODE_ENV=production com segredos de verdade, e aí o env.ts fica rigoroso (docs/DECISIONS.md).
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: vitrine
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Cria o banco de testes (vitrine_test) na primeira subida.
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d vitrine"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: postgresql://app:app@db:5432/vitrine
+      # Valores padrão para a demo local funcionar mesmo sem .env.
+      SESSION_SECRET: ${SESSION_SECRET:-dev-local-session-secret-com-32-caracteres}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev-local-webhook-secret-com-32-caracteres}
+      ENABLE_SIMULATOR: ${ENABLE_SIMULATOR:-true}
+    ports:
+      - "${PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  db-data:

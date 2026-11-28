@@ -1,0 +1,97 @@
+// Modelo de dados da feature 001 (specs/001-checkout-pix/data-model.md).
+// Convenção: campos em camelCase no código, tabelas e colunas em snake_case no banco (@map).
+// A URL de conexão fica em prisma.config.ts (Prisma 7), nunca aqui.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Status de um pagamento. As transições permitidas ficam em
+/// src/modules/payments/status-machine.ts (o gateway de staging não valida nada).
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  FAILED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+}
+
+/// De onde veio uma mudança de status (auditoria na linha do tempo).
+enum PaymentEventSource {
+  API
+  WEBHOOK
+  POLL
+  MANUAL
+  SIMULATOR
+}
+
+/// Produto digital à venda. Preço sempre em centavos (inteiro) para evitar erro de arredondamento.
+model Product {
+  id          String    @id @default(uuid()) @db.Uuid
+  slug        String    @unique
+  title       String
+  description String
+  priceCents  Int       @map("price_cents")
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  payments    Payment[]
+
+  @@map("products")
+}
+
+/// Uma tentativa de compra. O `id` também é enviado ao gateway como `reference`,
+/// o que torna a cobrança idempotente do nosso lado.
+model Payment {
+  id               String         @id @default(uuid()) @db.Uuid
+  /// Nulo nesta feature; passa a ser preenchido na feature 002 (contas).
+  userId           String?        @map("user_id") @db.Uuid
+  productId        String         @map("product_id") @db.Uuid
+  customerName     String         @map("customer_name")
+  customerEmail    String         @map("customer_email")
+  /// Copiado do produto na hora da compra. Nunca vem do cliente.
+  amountCents      Int            @map("amount_cents")
+  currency         String         @default("BRL")
+  method           String         @default("pix")
+  status           PaymentStatus  @default(PENDING)
+  gatewayProvider  String         @default("juntosefaz") @map("gateway_provider")
+  /// Sem @unique de propósito: o staging repete ids nos exemplos (docs/DECISIONS.md).
+  gatewayPaymentId String?        @map("gateway_payment_id")
+  pixCode          String?        @map("pix_code")
+  failureReason    String?        @map("failure_reason")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product Product        @relation(fields: [productId], references: [id])
+  events  PaymentEvent[]
+
+  @@index([userId])
+  @@index([productId])
+  @@index([gatewayPaymentId])
+  @@map("payments")
+}
+
+/// Histórico de mudanças de status (linha do tempo e auditoria).
+model PaymentEvent {
+  id         String             @id @default(uuid()) @db.Uuid
+  paymentId  String             @map("payment_id") @db.Uuid
+  /// Nulo no evento de criação.
+  fromStatus PaymentStatus?     @map("from_status")
+  toStatus   PaymentStatus      @map("to_status")
+  source     PaymentEventSource
+  /// Contexto da mudança, sem dados sensíveis (nada de token, cabeçalhos ou e-mail).
+  payload    Json?
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+  @@map("payment_events")
+}

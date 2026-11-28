@@ -1,0 +1,63 @@
+# CI: roda em todo push e pull request.
+# Falha se o lint, a formatação, os tipos ou os testes (unitários e de integração) quebrarem.
+# Os testes de integração usam um Postgres de serviço; o gateway é sempre simulado (nock).
+# O smoke test contra o staging real NÃO roda aqui (precisa de token pessoal).
+name: CI
+
+on:
+  push:
+    branches: [main, "[0-9][0-9][0-9]-*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: vitrine_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d vitrine_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # O `prisma generate` só lê o schema; os testes de integração usam DATABASE_URL_TEST.
+      DATABASE_URL: postgresql://app:app@localhost:5432/vitrine_test
+      DATABASE_URL_TEST: postgresql://app:app@localhost:5432/vitrine_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      # Unitários + integração (o global-setup aplica as migrations no banco de teste).
+      - run: npm test
+
+  docker:
+    # Garante que a imagem continua compilando.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t vitrine-pix:ci .

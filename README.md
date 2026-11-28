@@ -10,7 +10,7 @@
   Desafio técnico para Desenvolvedor(a) Full Stack Júnior (Node.js).
 </p>
 
-> **Status: em desenvolvimento.** A base de documentação e o fluxo spec-driven estão prontos; o código da aplicação começa na Fase 1. As seções marcadas com *(a preencher)* são completadas na entrega. Andamento detalhado em [Andamento](#andamento).
+> **Status: em desenvolvimento.** Fase 1 (base) concluída: servidor, configuração, logs, tratamento de erros, `/health`, banco com seed, Docker e CI. Pagamentos entram na Fase 2. As seções marcadas com _(a preencher)_ são completadas na entrega. Andamento detalhado em [Andamento](#andamento).
 
 ## Sumário
 
@@ -37,9 +37,11 @@ O domínio conversa com o produto real da empresa: uma plataforma de venda de pr
 
 Planejadas (marcadas conforme forem entregues):
 
-- [ ] Catálogo de produtos e página de detalhe
-- [ ] Checkout Pix: formulário, validação, criação do pagamento no gateway
-- [ ] Página de status com código Pix copiável e atualização automática a cada 5 s
+- [x] Catálogo de produtos e página de detalhe (Fase 3)
+- [x] API de produtos e de pagamentos: criação no gateway, consulta e validação (Fase 2)
+- [x] Checkout Pix: formulário com validação no navegador e no servidor, erros ao lado dos campos, proteção contra clique duplo (Fase 3)
+- [x] Página de status com código Pix copiável e atualização automática a cada 5 s (Fase 3)
+- [x] Limite de tentativas de compra por IP (rate limit) e página de erro amigável (Fase 3)
 - [ ] Cadastro, login e logout com sessão segura
 - [ ] "Minhas compras" com linha do tempo de eventos de cada pagamento
 - [ ] Atualizar status (reconciliação com o gateway) e cancelamento de pagamento pendente
@@ -47,53 +49,90 @@ Planejadas (marcadas conforme forem entregues):
 - [ ] Modo demonstração: simular aprovação, recusa ou expiração
 - [ ] API REST documentada em `/docs` (OpenAPI)
 
-Prints e GIF *(a preencher)*.
+### Prints
+
+| Vitrine                                          | Produto e checkout                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| ![Vitrine com os produtos](docs/img/vitrine.png) | ![Página do produto com o formulário de compra](docs/img/produto.png) |
+
+| Status do pagamento (atualiza sozinho)                                              | Página de erro                                |
+| ----------------------------------------------------------------------------------- | --------------------------------------------- |
+| ![Página de status com o código Pix e o botão copiar](docs/img/status-pendente.png) | ![Página 404 amigável](docs/img/erro-404.png) |
 
 ## Tecnologias
 
-| Camada | Escolha |
-|---|---|
-| Runtime | Node.js 24 LTS + TypeScript (strict) |
-| Web | Express 5, EJS (SSR), CSS próprio, JavaScript vanilla |
-| Banco | PostgreSQL 16 + Prisma |
-| Validação | Zod (body, query, params e variáveis de ambiente) |
-| Autenticação | express-session + connect-pg-simple + bcrypt |
-| Segurança | helmet, express-rate-limit, csrf-csrf, cookies httpOnly/sameSite |
-| Integração | fetch nativo com timeout (AbortController) e retry com backoff |
-| Logs | pino + pino-http com redação de segredos |
-| Testes | Vitest, Supertest, nock |
-| Infra | Docker, Docker Compose, GitHub Actions |
-| Processo | GitHub Spec Kit v1.4.5 |
+| Camada       | Escolha                                                          |
+| ------------ | ---------------------------------------------------------------- |
+| Runtime      | Node.js 24 LTS + TypeScript (strict)                             |
+| Web          | Express 5, EJS (SSR), CSS próprio, JavaScript vanilla            |
+| Banco        | PostgreSQL 16 + Prisma                                           |
+| Validação    | Zod (body, query, params e variáveis de ambiente)                |
+| Autenticação | express-session + connect-pg-simple + bcrypt                     |
+| Segurança    | helmet, express-rate-limit, csrf-csrf, cookies httpOnly/sameSite |
+| Integração   | fetch nativo com timeout (AbortController) e retry com backoff   |
+| Logs         | pino + pino-http com redação de segredos                         |
+| Testes       | Vitest, Supertest, nock                                          |
+| Infra        | Docker, Docker Compose, GitHub Actions                           |
+| Processo     | GitHub Spec Kit v1.4.5                                           |
 
 ## Como rodar localmente
 
-*(a preencher na Fase 1 com os comandos reais.)* O objetivo é subir tudo com:
+Pré-requisitos: **Docker** com Compose, ou **Node.js 24** + **PostgreSQL 16**.
+
+### Com Docker (um comando)
 
 ```bash
-cp .env.example .env   # preencha JUNTOSEFAZ_TOKEN
-docker compose up
+cp .env.example .env      # opcional: preencha JUNTOSEFAZ_TOKEN para gerar Pix
+docker compose up --build
 ```
 
-E, sem Docker, com Node 24 e um PostgreSQL local: `npm install`, `npx prisma migrate dev`, `npm run db:seed`, `npm run dev`.
+O container da aplicação aplica as migrations, roda o seed (4 produtos) e sobe em http://localhost:3000. Confira em http://localhost:3000/health.
+
+### Sem Docker (desenvolvimento)
+
+```bash
+cp .env.example .env
+docker compose up -d db   # ou use um PostgreSQL local e ajuste DATABASE_URL
+npm install
+npm run db:migrate        # cria as tabelas
+npm run db:seed           # produtos de exemplo
+npm run dev               # recarrega a cada alteração
+```
+
+### Scripts
+
+| Script                                           | O que faz                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------- |
+| `npm run dev`                                    | servidor em modo desenvolvimento (tsx watch, logs coloridos)                |
+| `npm run build` / `npm start`                    | compila para `dist/` e roda a versão compilada                              |
+| `npm test`                                       | testes unitários + integração (precisa do banco: `docker compose up -d db`) |
+| `npm run test:unit` / `npm run test:integration` | só um dos grupos                                                            |
+| `npm run test:smoke`                             | chama o staging real (só com `JUNTOSEFAZ_TOKEN`; fora da CI)                |
+| `npm run gateway:samples`                        | grava respostas reais do gateway em `docs/gateway/samples.md`               |
+| `npm run lint` / `npm run format`                | ESLint / Prettier                                                           |
+| `npm run typecheck`                              | checagem de tipos do TypeScript                                             |
+| `npm run db:migrate` / `npm run db:seed`         | migrations do Prisma / produtos de exemplo                                  |
 
 ## Variáveis de ambiente
 
 Copie `.env.example` para `.env`. O `.env` nunca vai para o repositório.
 
-| Variável | Para quê |
-|---|---|
-| `NODE_ENV` | `development`, `test` ou `production` |
-| `PORT` | porta HTTP (padrão 3000) |
-| `DATABASE_URL` | conexão do PostgreSQL |
-| `DATABASE_URL_TEST` | banco separado para os testes de integração |
-| `SESSION_SECRET` | assina o cookie de sessão; use uma string longa e aleatória |
-| `JUNTOSEFAZ_BASE_URL` | URL base da API do gateway (staging) |
-| `JUNTOSEFAZ_TOKEN` | token de staging do gateway |
-| `JUNTOSEFAZ_TIMEOUT_MS` | tempo máximo de cada chamada ao gateway (padrão 8000) |
-| `WEBHOOK_SECRET` | segredo do HMAC que assina os webhooks |
-| `ENABLE_SIMULATOR` | liga o modo demonstração (simular aprovação/recusa/expiração) |
+| Variável                | Para quê                                                      |
+| ----------------------- | ------------------------------------------------------------- |
+| `NODE_ENV`              | `development`, `test` ou `production`                         |
+| `PORT`                  | porta HTTP (padrão 3000)                                      |
+| `DATABASE_URL`          | conexão do PostgreSQL                                         |
+| `DATABASE_URL_TEST`     | banco separado para os testes de integração                   |
+| `SESSION_SECRET`        | assina o cookie de sessão; use uma string longa e aleatória   |
+| `JUNTOSEFAZ_BASE_URL`   | URL base da API do gateway (staging)                          |
+| `JUNTOSEFAZ_TOKEN`      | token de staging do gateway                                   |
+| `JUNTOSEFAZ_TIMEOUT_MS` | tempo máximo de cada chamada ao gateway (padrão 8000)         |
+| `WEBHOOK_SECRET`        | segredo do HMAC que assina os webhooks                        |
+| `ENABLE_SIMULATOR`      | liga o modo demonstração (simular aprovação/recusa/expiração) |
 
 ## Gateway escolhido
+
+> ⚠️ **Nunca confie no front-end.** O token do gateway fica só no servidor: não publique em repositórios nem em código que roda no navegador. E tudo o que chega do navegador (preço, status, ids) é tratado como não confiável e validado no back-end.
 
 **Juntos Se Faz (staging).** Tem documentação pública, token de testes self-service e é o gateway da própria empresa. A Pagsmile fica como próximo passo: o código depende de uma interface `PaymentGateway`, então um segundo provedor entra como outro adapter, sem mexer nas regras de negócio.
 
@@ -109,14 +148,105 @@ Referência técnica completa em [docs/gateway/juntosefaz.md](docs/gateway/junto
 
 **Limitações do staging e como foram tratadas:**
 
-| O staging... | Por isso o Vitrine Pix... |
-|---|---|
-| não persiste dados e devolve dados demonstrativos no `GET` | usa o próprio banco como fonte da verdade |
-| aceita qualquer transição de status | valida transições no back-end e responde 409 às inválidas |
-| não entrega webhooks nem documenta assinatura | define um contrato próprio (HMAC SHA-256 em `x-signature`) e traz um script que assina e envia um webhook local |
-| gera Pix não pagável | oferece um modo demonstração para ver o fluxo completo |
+| O staging...                                               | Por isso o Vitrine Pix...                                                                                       |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| não persiste dados e devolve dados demonstrativos no `GET` | usa o próprio banco como fonte da verdade                                                                       |
+| aceita qualquer transição de status                        | valida transições no back-end e responde 409 às inválidas                                                       |
+| não entrega webhooks nem documenta assinatura              | define um contrato próprio (HMAC SHA-256 em `x-signature`) e traz um script que assina e envia um webhook local |
+| gera Pix não pagável                                       | oferece um modo demonstração para ver o fluxo completo                                                          |
 
 Detalhes e suposições em [docs/DECISIONS.md](docs/DECISIONS.md).
+
+**Erros do gateway viram erros nossos**, sempre no formato `{ "error": { "code", "message", "details" } }`:
+
+| Gateway                                                 | Vitrine Pix                | Tenta de novo?                                                          |
+| ------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------- |
+| 401, 404, 503, 5xx                                      | 502 `gateway_unavailable`  | 5xx sim (até 2 vezes, 300 ms e 900 ms)                                  |
+| 422                                                     | 400 `invalid_amount`       | não                                                                     |
+| 429                                                     | 503 `gateway_rate_limited` | sim                                                                     |
+| sem resposta em 8 s                                     | 504 `gateway_timeout`      | **não**: o gateway pode ter criado a cobrança, repetir poderia duplicar |
+| 400, 413, status desconhecido, resposta fora do formato | 500 `internal_error`       | não                                                                     |
+
+Quando o gateway falha, o pagamento fica `FAILED` com o motivo e a resposta traz o `paymentId` para consulta.
+
+## Páginas
+
+Renderizadas no servidor com EJS (sem framework de front-end). Contrato em [specs/001-checkout-pix/contracts/pages.md](specs/001-checkout-pix/contracts/pages.md).
+
+| Rota                           | O que faz                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /`                        | vitrine com os produtos ativos                                                                                                  |
+| `GET /produtos/:slug`          | detalhe do produto e formulário de compra (nome e e-mail)                                                                       |
+| `POST /produtos/:slug/comprar` | valida, cria o pagamento e redireciona para o status (303). Com erro, volta ao formulário com as mensagens e o que foi digitado |
+| `GET /pagamentos/:id`          | status com o código Pix copiável; consulta a API a cada 5 s enquanto estiver pendente                                           |
+
+Como o front-end funciona:
+
+- **Mesma regra de negócio da API.** As páginas usam os mesmos services que a API (`ProductService`, `PaymentService`), então o comportamento é idêntico.
+- **JavaScript mínimo, só onde ajuda.** Três arquivos pequenos em `src/public/js/`, sem biblioteca:
+  - `checkout-form.js` desabilita o botão e mostra "Processando..." no envio;
+  - `copy-pix.js` copia o código Pix, com feedback e alternativa quando o navegador não permite copiar;
+  - `payment-status.js` faz o polling e recarrega a página quando o status muda.
+    Sem JavaScript, a página continua funcionando: só não se atualiza sozinha.
+- **Post/Redirect/Get.** Depois do `POST` de compra o navegador é redirecionado (303) para a página de status, então recarregar a página não reenvia o formulário.
+- **Acessibilidade.** Status com texto e cor, `label` em todos os campos, erros ligados ao campo (`aria-describedby`, `aria-invalid`), feedback anunciado por `aria-live`, foco visível, link "pular para o conteúdo" e área de toque de 44 px.
+- **Responsivo.** Mobile first, com um breakpoint em 768 px.
+
+## API
+
+Base: `http://localhost:3000/api/v1`. Valores em centavos.
+
+| Método | Rota                          | O que faz                                         |
+| ------ | ----------------------------- | ------------------------------------------------- |
+| GET    | `/health` (fora de `/api/v1`) | saúde do app e do banco                           |
+| GET    | `/products`                   | produtos ativos                                   |
+| POST   | `/payments`                   | cria um pagamento Pix para um produto             |
+| GET    | `/payments/:id`               | consulta um pagamento (sem o e-mail do comprador) |
+
+```bash
+# Produtos
+curl http://localhost:3000/api/v1/products
+
+# Criar pagamento (troque o productId por um da lista). O "amountCents" abaixo é ignorado.
+curl -X POST http://localhost:3000/api/v1/payments   -H "Content-Type: application/json"   -d '{"productId":"<id>","customerName":"Fulano de Tal","customerEmail":"fulano@exemplo.com","amountCents":1}'
+
+# Consultar
+curl http://localhost:3000/api/v1/payments/<paymentId>
+```
+
+Resposta de um pagamento:
+
+```json
+{
+  "id": "8ebd9bc0-ab20-4dc1-a5bb-4e64659eaccf",
+  "status": "PENDING",
+  "amountCents": 3990,
+  "currency": "BRL",
+  "method": "pix",
+  "pixCode": "SIMULATED_PIX_NOT_PAYABLE_payments_9dca97b89728dd98",
+  "failureReason": null,
+  "product": { "slug": "ebook-node-do-zero", "title": "E-book Node.js do Zero" },
+  "isSettled": false,
+  "createdAt": "2026-11-27T23:45:29.686Z",
+  "updatedAt": "2026-11-27T23:45:30.555Z"
+}
+```
+
+`isSettled` fica `true` quando o comprador já tem uma resposta (qualquer status diferente de `PENDING`); é o sinal para a página de status parar de consultar. Contrato completo em [specs/001-checkout-pix/contracts/http-api.md](specs/001-checkout-pix/contracts/http-api.md).
+
+## Segurança
+
+**Regra número um: nunca confie no front-end.** Tudo o que roda no navegador pode ser lido e alterado por quem está usando. Por isso:
+
+- **O token do gateway nunca sai do servidor.** Ele fica no `.env` (fora do git), é lido só pelo adapter do gateway e não aparece em páginas, respostas da API, logs nem commits. O próprio painel da Juntos Se Faz avisa: não publique o token em repositórios ou aplicações front-end.
+- **O preço vem sempre do banco.** Se o navegador mandar `amount` ou `amountCents`, o valor é descartado.
+- **Toda entrada é validada no servidor** com Zod (body, params, query e variáveis de ambiente). A validação do HTML (`required`, `type="email"`) é só conforto para o usuário, não proteção.
+- **O status de um pagamento só muda pelo back-end**, passando pela máquina de estados.
+- **Erros não vazam detalhes internos:** sem stack trace, sem mensagem crua do gateway e sem token.
+- **Cabeçalhos de segurança** com helmet, e logs com redação de `authorization`, `cookie`, token, senha e e-mail.
+- **Content Security Policy:** o navegador só executa scripts e CSS do próprio site. Por isso não há `<script>` nem estilo inline nas páginas.
+- **Sem XSS nas páginas:** todo dado é escrito com a tag de saída escapada do EJS, que troca `<` e `>` por entidades. Um teste envia `<script>` no nome e confere que a página devolve o texto escapado.
+- **Rate limit da compra:** 10 tentativas por minuto por IP, somando a API e o formulário. Protege a cota do gateway (120 req/min para o servidor inteiro) contra abuso.
 
 ## Desenvolvimento orientado a especificação
 
@@ -126,28 +256,31 @@ O projeto segue o [GitHub Spec Kit](https://github.com/github/spec-kit) v1.4.5. 
 Issue → Specify → Clarify → Plan → Tasks → Implement → Analyze/Checklist → PR
 ```
 
-| Documento | O que tem |
-|---|---|
-| [docs/SPEC.md](docs/SPEC.md) | visão geral, requisitos do desafio, arquitetura, modelo de dados, API e plano por fases |
-| [docs/speckit/constitution.md](docs/speckit/constitution.md) | princípios que toda feature respeita (aplicada em `.specify/memory/`) |
-| [docs/speckit/features/](docs/speckit/features) | entrada de cada feature: 001 checkout Pix, 002 contas e histórico, 003 webhook e reconciliação |
-| [docs/gateway/](docs/gateway) | referência do gateway e respostas reais do staging |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | decisões e suposições, com motivo e alternativa |
-| [SPEC_KIT.md](SPEC_KIT.md) e [AGENTS.md](AGENTS.md) | como usar o Spec Kit e regras para agentes de código |
+| Documento                                                    | O que tem                                                                                      |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| [docs/SPEC.md](docs/SPEC.md)                                 | visão geral, requisitos do desafio, arquitetura, modelo de dados, API e plano por fases        |
+| [docs/speckit/constitution.md](docs/speckit/constitution.md) | princípios que toda feature respeita (aplicada em `.specify/memory/`)                          |
+| [docs/speckit/features/](docs/speckit/features)              | entrada de cada feature: 001 checkout Pix, 002 contas e histórico, 003 webhook e reconciliação |
+| [docs/gateway/](docs/gateway)                                | referência do gateway e respostas reais do staging                                             |
+| [docs/DECISIONS.md](docs/DECISIONS.md)                       | decisões e suposições, com motivo e alternativa                                                |
+| [SPEC_KIT.md](SPEC_KIT.md) e [AGENTS.md](AGENTS.md)          | como usar o Spec Kit e regras para agentes de código                                           |
 
 Para reinstalar o Spec Kit numa máquina nova (requer `git` e `uv`): `npm run speckit:setup`.
 
 ## Andamento
 
-| Data | Etapa | O que foi feito |
-|---|---|---|
-| 27/11/2026 | Análise | Leitura do enunciado, da vaga e da documentação do gateway. Escolha do gateway e da stack. |
-| 27/11/2026 | Especificação | `docs/SPEC.md` v2, constituição, entradas das features 001 a 003, referência do gateway e registro de decisões. Pontos do staging que mudam o design documentados (ids repetidos nos exemplos, `GET` demonstrativo, webhooks não entregues). |
-| 27/11/2026 | Ferramentas | Instalação do `uv` e do Spec Kit v1.4.5 (Codex como integração padrão, Claude Code em paralelo, extensão git) e aplicação da constituição. |
-| 27/11/2026 | Identidade visual | Logo e ícone em SVG (`src/public/img/`), com versão para fundo escuro. |
-| 27/11/2026 | Repositório | Repositório privado criado no GitHub com o primeiro commit. |
-| *próximo* | Fase 0 | Token de staging e respostas reais em `docs/gateway/samples.md`. |
-| *próximo* | Fase 1 | Base: TypeScript, Express, Zod, pino, Prisma, Docker Compose, CI. |
+| Data       | Etapa              | O que foi feito                                                                                                                                                                                                                                                                            |
+| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 27/11/2026 | Análise            | Leitura do enunciado, da vaga e da documentação do gateway. Escolha do gateway e da stack.                                                                                                                                                                                                 |
+| 27/11/2026 | Especificação      | `docs/SPEC.md` v2, constituição, entradas das features 001 a 003, referência do gateway e registro de decisões.                                                                                                                                                                            |
+| 27/11/2026 | Ferramentas        | Instalação do `uv` e do Spec Kit v1.4.5 (Codex como integração padrão, Claude Code em paralelo, extensão git) e aplicação da constituição.                                                                                                                                                 |
+| 27/11/2026 | Identidade visual  | Logo e ícone em SVG (`src/public/img/`), com versão para fundo escuro.                                                                                                                                                                                                                     |
+| 27/11/2026 | Repositório        | Repositório privado criado no GitHub com o primeiro commit.                                                                                                                                                                                                                                |
+| 27/11/2026 | Fase 1, base       | Feature 001 especificada no Spec Kit (spec, plano, pesquisa, modelo de dados, contratos, tarefas). TypeScript + Express 5, configuração validada com Zod, logs com pino, tratamento de erros único, `/health`, Prisma 7 com migration e seed, Docker multi-stage, Compose, CI e 19 testes. |
+| 27/11/2026 | Fase 0, gateway    | Token de staging e script `npm run gateway:samples`, que grava as respostas reais em `docs/gateway/samples.md`. Descoberta: ao contrário dos exemplos da documentação, o `id` real muda a cada criação.                                                                                    |
+| 27/11/2026 | Fase 2, pagamentos | Adapter da Juntos Se Faz (timeout, retry com backoff, tradução de status e erros), máquina de estados, API de produtos e de pagamentos, testes de integração com banco real e gateway simulado, Postgres na CI e smoke test contra o staging. 160 testes.                                  |
+| 27/11/2026 | Fase 3, páginas    | Vitrine, detalhe e checkout em EJS, página de status com Pix copiável e atualização automática, página de erro HTML, rate limit da compra, CSS responsivo e acessível, prints. 194 testes. Feature 001 completa (56 de 56 tarefas).                                                        |
+| _próximo_  | Feature 002        | Contas de usuário, sessão, CSRF e "Minhas compras".                                                                                                                                                                                                                                        |
 
 ## Uso de inteligência artificial
 
@@ -160,16 +293,20 @@ O desafio permite IA e pede que o uso seja explicado aqui. Registro detalhado po
 - **Análise:** leitura e resumo do enunciado, da página da vaga e da documentação do gateway.
 - **Especificação:** rascunho da `docs/SPEC.md`, da constituição, das entradas das features, da referência do gateway e das decisões. A IA também apontou inconsistências da documentação do staging (ids repetidos, `GET` demonstrativo, webhooks sem entrega) que mudaram o modelo de dados.
 - **Ferramentas:** instalação do `uv` e do Spec Kit e conferência da configuração gerada.
-- **Identidade visual:** o Claude Code redesenhou em SVG a imagem do logo que eu forneci (ícone e versão para fundo escuro). *(Se a imagem original também foi feita com IA, informar aqui qual ferramenta.)*
+- **Identidade visual:** o Claude Code redesenhou em SVG a imagem do logo que eu forneci (ícone e versão para fundo escuro). _(Se a imagem original também foi feita com IA, informar aqui qual ferramenta.)_
+- **Fase 0 (gateway):** o Claude Code escreveu `scripts/gateway-samples.ts`, que chama o staging com o meu token (lido do `.env`, nunca impresso) e grava as respostas reais. Eu criei a conta e gerei o token.
+- **Fase 3 (páginas):** testes das páginas escritos primeiro e vistos falhando; depois templates EJS, CSS, os três scripts do navegador, a página de erro HTML no `errorHandler` e o rate limit, feitos pelo Claude Code. Conferi no navegador (desktop e celular) a compra completa com o gateway real, o botão copiar, a atualização automática e o clique duplo.
+- **Fase 2 (pagamentos):** testes escritos primeiro e vistos falhando; depois adapter do gateway, máquina de estados, módulos de produtos e pagamentos, testes de integração e CI com Postgres, feitos pelo Claude Code seguindo `tasks.md`.
+- **Fase 1 (base):** geração da spec, do plano e das tarefas da feature 001 com o Spec Kit; código da base (config, logger, erros, `/health`, Prisma, Docker, CI) e testes, feitos pelo Claude Code seguindo `tasks.md`.
 - **Documentação:** este README.
 
 **Finalidade:** organizar o trabalho antes de escrever código e ganhar tempo em texto e configuração, num prazo de 3 dias úteis.
 
-**Como revisei e testei:** li e ajustei cada documento; conferi as afirmações sobre o gateway contra a documentação oficial (e vou confirmar com chamadas reais na Fase 0); verifiquei `.specify/integration.json` e a constituição depois da instalação; conferi o SVG renderizado em fundo claro e escuro. Nas fases de código, regras de pagamento terão testes escritos antes da implementação, e nada entra sem que eu consiga explicar.
+**Como revisei e testei:** li e ajustei cada documento; conferi as afirmações sobre o gateway contra a documentação oficial e confirmei com chamadas reais na Fase 0 (`docs/gateway/samples.md`); verifiquei `.specify/integration.json` e a constituição depois da instalação; conferi o SVG renderizado em fundo claro e escuro. Nas fases de código, regras de pagamento terão testes escritos antes da implementação, e nada entra sem que eu consiga explicar.
 
 ## Aplicação hospedada
 
-*(a preencher)*
+_(a preencher)_
 
 ## Decisões e próximos passos
 

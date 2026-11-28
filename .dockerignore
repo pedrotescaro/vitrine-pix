@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+src/generated
+.env
+.env.*
+!.env.example
+.git
+.github
+.specify
+.agents
+.claude
+specs
+docs
+*.log
