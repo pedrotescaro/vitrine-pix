@@ -1,0 +1,78 @@
+<%# Histórico paginado da conta autenticada. Recebe PaymentHistoryDto em `history`. %>
+<%- include("../partials/head") %>
+
+<nav class="breadcrumb" aria-label="Você está em">
+  <a href="/">Início</a>
+  <span aria-hidden="true">›</span>
+  <span aria-current="page">Minhas compras</span>
+</nav>
+
+<header class="history__header">
+  <h1>Minhas compras</h1>
+  <% if (history.total > 0) { %>
+    <p class="history__summary">
+      <%= history.total %> <%= history.total === 1 ? "compra encontrada" : "compras encontradas" %>.
+      As mais recentes aparecem primeiro.
+    </p>
+  <% } %>
+</header>
+
+<% if (history.data.length > 0) { %>
+  <ul class="purchase-list" aria-label="Compras da sua conta">
+    <% for (const payment of history.data) { const itemStatus = statusView(payment.status); %>
+      <li>
+        <a class="purchase-card" href="/pagamentos/<%= payment.id %>">
+          <div class="purchase-card__thumb">
+            <%- include("../partials/product-image", { product: payment.product, priority: false }) %>
+          </div>
+          <div class="purchase-card__body">
+            <h2><%= payment.product.title %></h2>
+            <p class="purchase-card__date">
+              <time datetime="<%= payment.createdAt %>"><%= formatDateTime(payment.createdAt) %></time>
+            </p>
+            <%- include("../partials/status-badge", { status: itemStatus }) %>
+          </div>
+          <p class="purchase-card__price"><%= formatBRL(payment.amountCents) %></p>
+        </a>
+      </li>
+    <% } %>
+  </ul>
+<% } else if (history.total === 0) { %>
+  <section class="empty-state history__empty" aria-labelledby="history-empty-title">
+    <h2 id="history-empty-title">Você ainda não fez nenhuma compra</h2>
+    <p>Explore a vitrine para encontrar seu próximo produto digital.</p>
+    <a class="button button--primary" href="/">Ver produtos</a>
+  </section>
+<% } else { %>
+  <section class="empty-state history__empty" aria-labelledby="history-page-empty-title">
+    <h2 id="history-page-empty-title">Nenhuma compra nesta página</h2>
+    <p>A última página disponível é a <%= history.totalPages %>.</p>
+    <div class="history__empty-actions">
+      <a class="button button--primary" href="/minhas-compras?page=<%= history.totalPages %>">
+        Voltar para a última página
+      </a>
+      <a class="button button--secondary" href="/">Ir para a vitrine</a>
+    </div>
+  </section>
+<% } %>
+
+<% if (history.totalPages > 1 || history.page > 1) { %>
+  <nav class="pagination" aria-label="Paginação das compras">
+    <% if (history.page > 1) { %>
+      <a class="button button--secondary" rel="prev" href="/minhas-compras?page=<%= history.page - 1 %>">
+        Página anterior
+      </a>
+    <% } %>
+    <span class="pagination__status">
+      Página <strong><%= history.page %></strong>
+      <% if (history.totalPages > 0) { %>de <strong><%= history.totalPages %></strong><% } %>
+    </span>
+    <% if (history.page < history.totalPages) { %>
+      <a class="button button--secondary" rel="next" href="/minhas-compras?page=<%= history.page + 1 %>">
+        Próxima página
+      </a>
+    <% } %>
+  </nav>
+<% } %>
+
+<%- include("../partials/foot") %>

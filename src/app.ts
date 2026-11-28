@@ -1,31 +1,46 @@
 /**
  * Monta a aplicação Express (sem abrir porta).
  *
- * `createApp` recebe as dependências prontas (logger, banco e gateway de pagamento).
+ * `createApp` recebe as dependências prontas (logger, banco, sessão e gateway de pagamento).
  * Isso é injeção de dependência: nos testes passamos versões falsas e testamos o app
  * inteiro com Supertest, sem banco e sem rede. Quem cria as dependências reais e chama
  * `listen` é o `server.ts`.
  *
  * Ordem dos middlewares (importa, porque o Express executa de cima para baixo):
- *   segurança → log → leitura do corpo → estáticos → rate limit → rotas → 404 → erros
+ *   segurança → log → corpo → estáticos/health → sessão → conta → limites → rotas → erros
  */
 import { fileURLToPath } from "node:url";
+import cookieParser from "cookie-parser";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import type { PaymentGateway } from "./gateways/payment-gateway.js";
 import type { Logger } from "./lib/logger.js";
 import type { PrismaClient } from "./lib/prisma.js";
+import { loadCurrentUser } from "./middlewares/auth.js";
+import { createCsrfProtection } from "./middlewares/csrf.js";
 import { createErrorHandler } from "./middlewares/error-handler.js";
 import { notFoundHandler } from "./middlewares/not-found.js";
 import {
+  createAuthLimiters,
   createPaymentRateLimit,
   DEFAULT_PAYMENT_RATE_LIMIT,
   type RateLimitOptions,
 } from "./middlewares/rate-limit.js";
+import { AuthRepository } from "./modules/auth/auth.repository.js";
+import { createAuthApiRoutes, createAuthPagesRoutes } from "./modules/auth/auth.routes.js";
+import { AuthService } from "./modules/auth/auth.service.js";
+import { createSessionMiddleware, type SessionDependencies } from "./modules/auth/session.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import { createPagesRoutes } from "./modules/pages/pages.routes.js";
-import { failureMessage, formatBRL, statusView, summarize } from "./modules/pages/view-helpers.js";
+import {
+  eventSourceLabel,
+  failureMessage,
+  formatBRL,
+  formatDateTime,
+  statusView,
+  summarize,
+} from "./modules/pages/view-helpers.js";
 import { PaymentRepository } from "./modules/payments/payment.repository.js";
 import { createPaymentRoutes } from "./modules/payments/payment.routes.js";
 import { PaymentService } from "./modules/payments/payment.service.js";
@@ -40,6 +55,8 @@ export interface AppDependencies {
   prisma: PrismaClient;
   /** Qualquer implementação de PaymentGateway (hoje, a Juntos Se Faz). */
   gateway: PaymentGateway;
+  session: SessionDependencies;
+  trustProxyHops?: number;
   /** Limite de compras por IP. Padrão: DEFAULT_PAYMENT_RATE_LIMIT (10 por minuto). */
   paymentRateLimit?: RateLimitOptions;
 }
@@ -56,15 +73,21 @@ export function createApp(deps: AppDependencies): Express {
 
   // Esconde "X-Powered-By: Express" (não precisamos anunciar a tecnologia).
   app.disable("x-powered-by");
-  // Atrás de proxy (Render, Railway, load balancer): confia no primeiro salto para o IP real.
-  // Sem isso, o rate limit veria todo mundo com o IP do proxy.
-  app.set("trust proxy", 1);
+  // Só aceita cabeçalhos encaminhados quando o ambiente declara sua topologia de proxy.
+  app.set("trust proxy", deps.trustProxyHops ?? 0);
 
   // Páginas renderizadas no servidor com EJS. Em produção o Express guarda os templates em cache.
   app.set("view engine", "ejs");
   app.set("views", viewsDir);
   // Funções disponíveis em todos os templates (regras de texto testadas em view-helpers.test.ts).
-  Object.assign(app.locals, { formatBRL, statusView, failureMessage, summarize });
+  Object.assign(app.locals, {
+    eventSourceLabel,
+    failureMessage,
+    formatBRL,
+    formatDateTime,
+    statusView,
+    summarize,
+  });
   // Versão dos arquivos estáticos (`/css/app.css?v=...`). CSS e JS ficam 1 h em cache no
   // navegador; como a versão muda a cada subida do servidor (ex.: um deploy), o navegador
   // baixa o arquivo novo em vez de usar o antigo do cache.
@@ -99,12 +122,15 @@ export function createApp(deps: AppDependencies): Express {
   app.use(express.static(publicDir, { maxAge: "1h", index: false }));
 
   app.use(createHealthRouter({ checkDatabase: deps.checkDatabase }));
+  app.use(createSessionMiddleware(deps.session));
+  const auth = new AuthService(new AuthRepository(deps.prisma));
+  const authLimits = createAuthLimiters();
+  app.use(loadCurrentUser(auth));
 
   // Rate limit das duas portas de entrada da compra, com um contador compartilhado.
   const paymentLimiter = createPaymentRateLimit(
     deps.paymentRateLimit ?? DEFAULT_PAYMENT_RATE_LIMIT,
   );
-  app.post(["/api/v1/payments", "/produtos/:slug/comprar"], paymentLimiter);
 
   // Monta as camadas: repository (banco) → service (regras) → routes (HTTP).
   // API e páginas usam os MESMOS services: a regra de negócio existe num lugar só.
@@ -118,11 +144,23 @@ export function createApp(deps: AppDependencies): Express {
   });
 
   const api = express.Router();
+  api.use("/auth", createAuthApiRoutes(auth, authLimits));
   api.use(createProductRoutes(productService));
-  api.use(createPaymentRoutes(paymentService));
+  api.use(createPaymentRoutes(paymentService, paymentLimiter));
+  api.use(notFoundHandler);
   app.use("/api/v1", api);
 
-  app.use(createPagesRoutes({ products: productService, payments: paymentService }));
+  const csrf = createCsrfProtection(deps.session.secret, deps.session.secureCookies);
+  const pages = express.Router();
+  pages.use(cookieParser(), (req, res, next) => {
+    if (res.locals.currentUser) csrf.prepareToken(req, res);
+    next();
+  });
+  pages.use(createAuthPagesRoutes(auth, authLimits, csrf));
+  pages.use(
+    createPagesRoutes({ products: productService, payments: paymentService }, csrf, paymentLimiter),
+  );
+  app.use(pages);
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(deps.logger));

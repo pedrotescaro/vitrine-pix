@@ -1,4 +1,4 @@
-// Modelo de dados da feature 001 (specs/001-checkout-pix/data-model.md).
+// Modelo de dados do checkout Pix e da infraestrutura de contas e sessões.
 // Convenção: campos em camelCase no código, tabelas e colunas em snake_case no banco (@map).
 // A URL de conexão fica em prisma.config.ts (Prisma 7), nunca aqui.
 
@@ -50,11 +50,33 @@ model Product {
   @@map("products")
 }
 
+/// Conta que identifica o comprador. O e-mail é normalizado antes de salvar.
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  payments     Payment[]
+
+  @@map("users")
+}
+
+/// Formato de tabela usado pelo connect-pg-simple. O Prisma controla a migração.
+model Session {
+  sid    String   @id @db.VarChar
+  sess   Json     @db.Json
+  expire DateTime @db.Timestamp(6)
+
+  @@index([expire], map: "IDX_session_expire")
+  @@map("session")
+}
+
 /// Uma tentativa de compra. O `id` também é enviado ao gateway como `reference`,
 /// o que torna a cobrança idempotente do nosso lado.
 model Payment {
   id               String         @id @default(uuid()) @db.Uuid
-  /// Nulo nesta feature; passa a ser preenchido na feature 002 (contas).
+  /// Opcional para preservar as compras sem conta da feature 001.
   userId           String?        @map("user_id") @db.Uuid
   productId        String         @map("product_id") @db.Uuid
   customerName     String         @map("customer_name")
@@ -73,6 +95,7 @@ model Payment {
   updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   product Product        @relation(fields: [productId], references: [id])
+  user    User?          @relation(fields: [userId], references: [id], onDelete: Restrict)
   events  PaymentEvent[]
 
   @@index([userId])

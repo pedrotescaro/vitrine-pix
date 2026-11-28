@@ -27,6 +27,7 @@ interface ErrorResponse {
 /** Título da página de erro por status HTTP (a mensagem detalhada vem do erro). */
 const PAGE_TITLES: Readonly<Record<number, string>> = {
   400: "Requisição inválida",
+  403: "Formulário inválido",
   404: "Página não encontrada",
   413: "Requisição grande demais",
   429: "Muitas tentativas",
@@ -82,6 +83,14 @@ function classify(error: unknown, log: Logger): ErrorResponse {
       status: 413,
       code: "payload_too_large",
       message: "O corpo da requisição é grande demais.",
+      details: [],
+    };
+  }
+  if (parserError === "charset.unsupported" || parserError === "encoding.unsupported") {
+    return {
+      status: 415,
+      code: "unsupported_media_type",
+      message: "A codificação do corpo da requisição não é aceita.",
       details: [],
     };
   }

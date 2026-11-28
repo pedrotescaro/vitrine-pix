@@ -20,13 +20,15 @@
   const paymentId = root.dataset.paymentId;
   const statusText = document.querySelector("[data-auto-refresh-status]");
   const reloadButton = document.querySelector("[data-reload]");
+  const loginLink = document.querySelector("[data-login-again]");
   const startedAt = Date.now();
 
   reloadButton?.addEventListener("click", () => window.location.reload());
 
-  const stop = (message) => {
+  const stop = (message, action = "reload") => {
     if (statusText) statusText.textContent = message;
-    if (reloadButton) reloadButton.hidden = false;
+    if (reloadButton) reloadButton.hidden = action !== "reload";
+    if (loginLink) loginLink.hidden = action !== "login";
   };
 
   const check = async () => {
@@ -41,6 +43,14 @@
           headers: { Accept: "application/json" },
           cache: "no-store",
         });
+        if (response.status === 401) {
+          stop("Sua sessão expirou. Entre novamente para continuar acompanhando.", "login");
+          return;
+        }
+        if (response.status === 404) {
+          stop("Este pagamento não está disponível para esta conta.", "none");
+          return;
+        }
         if (response.ok) {
           const payment = await response.json();
           if (payment.isSettled) {

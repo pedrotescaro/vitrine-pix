@@ -7,6 +7,7 @@
     values      { customerName, customerEmail }: o que o comprador digitou (preservado em erro)
     fieldErrors { campo: mensagem }: erros de validação do servidor, ao lado de cada campo
     formError   { message, paymentId? } | null: erro geral (ex.: gateway fora do ar)
+    loginUrl    rota de entrada com retorno seguro para este produto
 
   ⚠️ Nunca confie no front-end: o formulário NÃO tem campo de produto nem de valor.
   O produto vem do slug da URL e o preço vem do banco. A validação do HTML (required,
@@ -59,54 +60,64 @@
       </div>
     <% } %>
 
-    <form
-      class="checkout-form"
-      method="post"
-      action="/produtos/<%= product.slug %>/comprar"
-      data-checkout-form
-    >
-      <% const nameError = fieldErrors.customerName; const emailError = fieldErrors.customerEmail; %>
+    <% if (currentUser) { %>
+      <form
+        class="checkout-form"
+        method="post"
+        action="/produtos/<%= product.slug %>/comprar"
+        data-checkout-form
+      >
+        <%- include("../partials/csrf", { token: csrfToken }) %>
+        <% const nameError = fieldErrors.customerName; const emailError = fieldErrors.customerEmail; %>
 
-      <div class="field">
-        <label for="customerName">Nome completo</label>
-        <input
-          id="customerName"
-          name="customerName"
-          type="text"
-          autocomplete="name"
-          required
-          minlength="2"
-          maxlength="100"
-          value="<%= values.customerName %>"
-          <% if (nameError) { %>aria-invalid="true" aria-describedby="customerName-error"<% } %>
-        />
-        <% if (nameError) { %>
-          <p class="field__error" id="customerName-error"><%= nameError %></p>
-        <% } %>
+        <div class="field">
+          <label for="customerName">Nome completo</label>
+          <input
+            id="customerName"
+            name="customerName"
+            type="text"
+            autocomplete="name"
+            required
+            minlength="2"
+            maxlength="100"
+            value="<%= values.customerName %>"
+            <% if (nameError) { %>aria-invalid="true" aria-describedby="customerName-error"<% } %>
+          />
+          <% if (nameError) { %>
+            <p class="field__error" id="customerName-error"><%= nameError %></p>
+          <% } %>
+        </div>
+
+        <div class="field">
+          <label for="customerEmail">E-mail</label>
+          <input
+            id="customerEmail"
+            name="customerEmail"
+            type="email"
+            autocomplete="email"
+            inputmode="email"
+            required
+            maxlength="254"
+            value="<%= values.customerEmail %>"
+            <% if (emailError) { %>aria-invalid="true" aria-describedby="customerEmail-error"<% } %>
+          />
+          <% if (emailError) { %>
+            <p class="field__error" id="customerEmail-error"><%= emailError %></p>
+          <% } %>
+        </div>
+
+        <button class="button button--primary button--block button--large" type="submit" data-submit-label="Processando...">
+          Comprar agora com Pix
+        </button>
+      </form>
+    <% } else { %>
+      <div class="checkout-form">
+        <p class="hint">Entre na sua conta para comprar e acompanhar este pagamento com segurança.</p>
+        <a class="button button--primary button--block button--large" href="<%= loginUrl %>">
+          Entre para comprar
+        </a>
       </div>
-
-      <div class="field">
-        <label for="customerEmail">E-mail</label>
-        <input
-          id="customerEmail"
-          name="customerEmail"
-          type="email"
-          autocomplete="email"
-          inputmode="email"
-          required
-          maxlength="254"
-          value="<%= values.customerEmail %>"
-          <% if (emailError) { %>aria-invalid="true" aria-describedby="customerEmail-error"<% } %>
-        />
-        <% if (emailError) { %>
-          <p class="field__error" id="customerEmail-error"><%= emailError %></p>
-        <% } %>
-      </div>
-
-      <button class="button button--primary button--block button--large" type="submit" data-submit-label="Processando...">
-        Comprar agora com Pix
-      </button>
-    </form>
+    <% } %>
 
     <div class="buy-box__trust">
       <%- include("../partials/icon", { name: "shield" }) %>
@@ -118,4 +129,4 @@
   </aside>
 </div>
 
-<%- include("../partials/foot", { scripts: ["/js/checkout-form.js"] }) %>
+<%- include("../partials/foot", { scripts: currentUser ? ["/js/checkout-form.js"] : [] }) %>

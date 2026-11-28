@@ -6,7 +6,7 @@
  */
 import nock from "nock";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
-import { prisma } from "./helpers.js";
+import { prisma, testSessionStore } from "./helpers.js";
 
 beforeAll(() => {
   nock.disableNetConnect();
@@ -14,9 +14,9 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "payment_events", "payments", "products" RESTART IDENTITY CASCADE',
-  );
+  await prisma.$executeRaw`
+    TRUNCATE TABLE "session", "users", "payment_events", "payments", "products" RESTART IDENTITY CASCADE
+  `;
 });
 
 afterEach(() => {
@@ -25,5 +25,5 @@ afterEach(() => {
 
 afterAll(async () => {
   nock.enableNetConnect();
-  await prisma.$disconnect();
+  await Promise.all([prisma.$disconnect(), testSessionStore.close()]);
 });

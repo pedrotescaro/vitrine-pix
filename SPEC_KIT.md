@@ -12,6 +12,18 @@ Como este projeto usa o GitHub Spec Kit com Codex e Claude Code.
 
 Para atualizar: mude `SPECKIT_VERSION`, rode `npm run speckit:setup` e depois `npm run speckit:upgrade`. Revise o diff antes do commit.
 
+### Selecionar Codex em um checkout existente
+
+Na raiz do projeto, confira o agente selecionado e, se necessário, defina o Codex como padrão pelo CLI do Spec Kit. O comando mantém a instalação paralela do Claude.
+
+```powershell
+specify integration status
+specify integration use codex
+npm run speckit:check
+```
+
+A última saída deve indicar `Default integration: codex`. No Codex, invoque as skills pelo nome `$speckit-<comando>`. O plano da feature 002 está em [specs/002-contas-historico/](specs/002-contas-historico).
+
 ## Codex ou Claude?
 
 Os dois leem os mesmos artefatos (`specs/`, constituição, AGENTS.md), então dá para trocar no meio. Uma divisão que funciona bem:

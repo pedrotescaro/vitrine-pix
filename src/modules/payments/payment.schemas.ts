@@ -30,3 +30,12 @@ export type CreatePaymentInput = z.infer<typeof createPaymentSchema>;
 export const paymentIdParamsSchema = z.object({
   id: z.uuid("Identificador de pagamento inválido."),
 });
+
+/** Query do histórico. Aceita o formato textual do Express e aplica página 1 por padrão. */
+export const paymentListQuerySchema = z.object({
+  page: z.preprocess((value) => {
+    if (value === undefined) return 1;
+    if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+    return value;
+  }, z.number().int("A página precisa ser inteira.").positive("A página precisa ser positiva.").safe()),
+});

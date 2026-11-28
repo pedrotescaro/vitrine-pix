@@ -15,12 +15,16 @@
  *   6. se o gateway falhar, marca FAILED com o motivo e devolve o erro com o paymentId.
  */
 import { AppError } from "../../errors/app-error.js";
-import type { PaymentStatus } from "../../generated/prisma/enums.js";
+import type { PaymentEventSource, PaymentStatus } from "../../generated/prisma/enums.js";
 import { GatewayError } from "../../gateways/gateway.errors.js";
 import type { PaymentGateway } from "../../gateways/payment-gateway.js";
 import type { Logger } from "../../lib/logger.js";
 import type { ProductRepository } from "../products/product.repository.js";
-import type { PaymentRepository, PaymentWithProduct } from "./payment.repository.js";
+import type {
+  PaymentHistoryRow,
+  PaymentRepository,
+  PaymentWithProduct,
+} from "./payment.repository.js";
 import type { CreatePaymentInput } from "./payment.schemas.js";
 import { assertTransition, isSettled } from "./status-machine.js";
 
@@ -39,6 +43,40 @@ export interface PaymentDto {
   isSettled: boolean;
   createdAt: string;
   updatedAt: string;
+  events: PaymentEventDto[];
+}
+
+export interface PaymentEventDto {
+  fromStatus: PaymentStatus | null;
+  toStatus: PaymentStatus;
+  source: PaymentEventSource;
+  createdAt: string;
+}
+
+export interface PaymentHistoryItemDto {
+  id: string;
+  status: PaymentStatus;
+  amountCents: number;
+  currency: string;
+  createdAt: string;
+  product: { slug: string; title: string; imageUrl: string | null };
+}
+
+export interface PaymentHistoryDto {
+  data: PaymentHistoryItemDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export const PAYMENT_HISTORY_PAGE_SIZE = 10;
+
+function toHistoryItemDto(payment: PaymentHistoryRow): PaymentHistoryItemDto {
+  return {
+    ...payment,
+    createdAt: payment.createdAt.toISOString(),
+  };
 }
 
 export function toPaymentDto(payment: PaymentWithProduct): PaymentDto {
@@ -58,6 +96,10 @@ export function toPaymentDto(payment: PaymentWithProduct): PaymentDto {
     isSettled: isSettled(payment.status),
     createdAt: payment.createdAt.toISOString(),
     updatedAt: payment.updatedAt.toISOString(),
+    events: payment.events.map((event) => ({
+      ...event,
+      createdAt: event.createdAt.toISOString(),
+    })),
   };
 }
 
@@ -71,7 +113,7 @@ export interface PaymentServiceDependencies {
 export class PaymentService {
   constructor(private readonly deps: PaymentServiceDependencies) {}
 
-  async createPayment(input: CreatePaymentInput): Promise<PaymentDto> {
+  async createPayment(input: CreatePaymentInput, userId: string): Promise<PaymentDto> {
     const { payments, products, gateway, logger } = this.deps;
 
     const product = await products.findActiveById(input.productId);
@@ -80,6 +122,7 @@ export class PaymentService {
     }
 
     const payment = await payments.createWithInitialEvent({
+      userId,
       productId: product.id,
       customerName: input.customerName,
       customerEmail: input.customerEmail,
@@ -129,15 +172,27 @@ export class PaymentService {
       throw error;
     }
 
-    return this.getPayment(payment.id);
+    return this.getPayment(payment.id, userId);
   }
 
-  async getPayment(id: string): Promise<PaymentDto> {
-    const payment = await this.deps.payments.findByIdWithProduct(id);
+  async getPayment(id: string, userId: string): Promise<PaymentDto> {
+    const payment = await this.deps.payments.findOwnedByIdWithProduct(id, userId);
     if (!payment) {
       throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
     }
     return toPaymentDto(payment);
+  }
+
+  async listPayments(userId: string, page: number): Promise<PaymentHistoryDto> {
+    const pageSize = PAYMENT_HISTORY_PAGE_SIZE;
+    const { items, total } = await this.deps.payments.listOwned(userId, page, pageSize);
+    return {
+      data: items.map(toHistoryItemDto),
+      page,
+      pageSize,
+      total,
+      totalPages: Math.ceil(total / pageSize),
+    };
   }
 
   /**

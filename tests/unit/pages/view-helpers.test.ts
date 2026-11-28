@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { PaymentStatus } from "../../../src/generated/prisma/enums.js";
-import { failureMessage, statusView, summarize } from "../../../src/modules/pages/view-helpers.js";
+import { PaymentEventSource, PaymentStatus } from "../../../src/generated/prisma/enums.js";
+import {
+  eventSourceLabel,
+  failureMessage,
+  formatDateTime,
+  statusView,
+  summarize,
+} from "../../../src/modules/pages/view-helpers.js";
 
 describe("statusView", () => {
   it.each([
@@ -51,5 +57,27 @@ describe("summarize", () => {
     const result = summarize("a".repeat(300), 140);
     expect(result.length).toBeLessThanOrEqual(140);
     expect(result.endsWith("…")).toBe(true);
+  });
+});
+
+describe("eventSourceLabel", () => {
+  it("chama o primeiro evento de Criação, independentemente da origem técnica", () => {
+    expect(eventSourceLabel({ fromStatus: null, source: PaymentEventSource.API })).toBe("Criação");
+  });
+
+  it.each([
+    [PaymentEventSource.API, "API"],
+    [PaymentEventSource.WEBHOOK, "Webhook"],
+    [PaymentEventSource.POLL, "Consulta"],
+    [PaymentEventSource.MANUAL, "Manual"],
+    [PaymentEventSource.SIMULATOR, "Simulador"],
+  ])("traduz %s como %s", (source, label) => {
+    expect(eventSourceLabel({ fromStatus: PaymentStatus.PENDING, source })).toBe(label);
+  });
+});
+
+describe("formatDateTime", () => {
+  it("formata data e hora no fuso de São Paulo", () => {
+    expect(formatDateTime("2026-11-28T15:30:00.000Z")).toMatch(/28\/11\/2026.*12:30/);
   });
 });

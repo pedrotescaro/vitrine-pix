@@ -10,7 +10,13 @@
  */
 import type { Request, RequestHandler } from "express";
 import { AppError } from "../../errors/app-error.js";
-import { createPaymentSchema, paymentIdParamsSchema } from "../payments/payment.schemas.js";
+import { authenticatedUser } from "../../middlewares/auth.js";
+import { loginPath, safeReturnPath } from "../auth/return-path.js";
+import {
+  createPaymentSchema,
+  paymentIdParamsSchema,
+  paymentListQuerySchema,
+} from "../payments/payment.schemas.js";
 import type { PaymentService } from "../payments/payment.service.js";
 import { productSearchQuerySchema, productSlugParamsSchema } from "../products/product.schemas.js";
 import type { ProductDto, ProductService } from "../products/product.service.js";
@@ -36,6 +42,7 @@ interface PurchaseFormError {
 interface ProductPageModel {
   product: ProductDto;
   values: PurchaseFormValues;
+  loginUrl: string;
   /** Mensagem de erro por campo, mostrada ao lado de cada input. */
   fieldErrors: Partial<Record<keyof PurchaseFormValues, string>>;
   formError: PurchaseFormError | null;
@@ -86,10 +93,14 @@ export function createPagesController({ products, payments }: PagesDependencies)
   /** GET /produtos/:slug — detalhe + formulário vazio. */
   const showProduct: RequestHandler = async (req, res) => {
     const product = await findProduct(products, req.params);
+    const currentUser = res.locals.currentUser;
     res.render("pages/product", {
       pageTitle: product.title,
       product,
-      values: EMPTY_FORM,
+      values: currentUser
+        ? { customerName: currentUser.name, customerEmail: currentUser.email }
+        : EMPTY_FORM,
+      loginUrl: loginPath(safeReturnPath(req.originalUrl)),
       fieldErrors: {},
       formError: null,
     } satisfies ProductPageModel & { pageTitle: string });
@@ -102,11 +113,15 @@ export function createPagesController({ products, payments }: PagesDependencies)
       customerName: formField(req, "customerName"),
       customerEmail: formField(req, "customerEmail"),
     };
-    const renderForm = (status: number, model: Omit<ProductPageModel, "product" | "values">) => {
+    const renderForm = (
+      status: number,
+      model: Omit<ProductPageModel, "product" | "values" | "loginUrl">,
+    ) => {
       res.status(status).render("pages/product", {
         pageTitle: product.title,
         product,
         values,
+        loginUrl: loginPath(`/produtos/${product.slug}`),
         ...model,
       } satisfies ProductPageModel & { pageTitle: string });
     };
@@ -128,7 +143,7 @@ export function createPagesController({ products, payments }: PagesDependencies)
     }
 
     try {
-      const payment = await payments.createPayment(parsed.data);
+      const payment = await payments.createPayment(parsed.data, authenticatedUser(res).id);
       // 303 See Other: depois de um POST, o navegador faz GET na página de status.
       // Recarregar a página de status não reenvia o formulário (padrão Post/Redirect/Get).
       res.redirect(303, `/pagamentos/${payment.id}`);
@@ -154,15 +169,26 @@ export function createPagesController({ products, payments }: PagesDependencies)
       // Id malformado não pode existir: para o comprador, é o mesmo que não encontrado.
       throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
     }
-    const payment = await payments.getPayment(parsed.data.id);
+    const payment = await payments.getPayment(parsed.data.id, authenticatedUser(res).id);
 
     res.render("pages/payment-status", {
       pageTitle: `Pagamento: ${payment.product.title}`,
       payment,
       status: statusView(payment.status),
       failure: payment.status === "FAILED" ? failureMessage(payment.failureReason) : null,
+      loginUrl: loginPath(safeReturnPath(req.originalUrl)),
     });
   };
 
-  return { home, showProduct, purchase, showPayment };
+  /** GET /minhas-compras — histórico paginado da conta autenticada. */
+  const purchaseHistory: RequestHandler = async (req, res) => {
+    const { page } = paymentListQuerySchema.parse(req.query);
+    const history = await payments.listPayments(authenticatedUser(res).id, page);
+    res.render("pages/purchase-history", {
+      pageTitle: "Minhas compras",
+      history,
+    });
+  };
+
+  return { home, purchaseHistory, showProduct, purchase, showPayment };
 }

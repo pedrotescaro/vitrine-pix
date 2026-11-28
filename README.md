@@ -10,7 +10,7 @@
   Desafio técnico para Desenvolvedor(a) Full Stack Júnior (Node.js).
 </p>
 
-> **Status: em desenvolvimento.** Fase 1 (base) concluída: servidor, configuração, logs, tratamento de erros, `/health`, banco com seed, Docker e CI. Pagamentos entram na Fase 2. As seções marcadas com _(a preencher)_ são completadas na entrega. Andamento detalhado em [Andamento](#andamento).
+> **Status em desenvolvimento.** Vitrine, checkout Pix, contas, sessões e histórico de compras estão disponíveis. Veja [Andamento](#andamento).
 
 ## Sumário
 
@@ -44,8 +44,8 @@ Planejadas (marcadas conforme forem entregues):
 - [x] Limite de tentativas de compra por IP (rate limit) e página de erro amigável (Fase 3)
 - [x] Vitrine com imagens dos produtos, carrossel de destaques, busca e categorias; página de produto com caixa de compra (melhoria da vitrine)
 - [x] Validação real do gateway com relatório (`npm run gateway:smoke`, [docs/gateway/TEST_REPORT.md](docs/gateway/TEST_REPORT.md))
-- [ ] Cadastro, login e logout com sessão segura
-- [ ] "Minhas compras" com linha do tempo de eventos de cada pagamento
+- [x] Cadastro, login e logout com sessão segura no PostgreSQL
+- [x] "Minhas compras" paginado e linha do tempo de eventos de cada pagamento
 - [ ] Atualizar status (reconciliação com o gateway) e cancelamento de pagamento pendente
 - [ ] Webhook assinado (HMAC SHA-256) e idempotente
 - [ ] Modo demonstração: simular aprovação, recusa ou expiração
@@ -64,6 +64,14 @@ Planejadas (marcadas conforme forem entregues):
 | Celular: vitrine                                    | Celular: produto                                                                  |
 | --------------------------------------------------- | --------------------------------------------------------------------------------- |
 | ![Vitrine no celular](docs/img/celular-vitrine.png) | ![Produto no celular, com preço logo após a imagem](docs/img/celular-produto.png) |
+
+| Entrar                                                    | Histórico de compras                                                    | Linha do tempo                                                        |
+| --------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| ![Página de entrada](docs/img/feature-002-login-1280.jpg) | ![Histórico paginado da conta](docs/img/feature-002-historico-1280.jpg) | ![Eventos do pagamento](docs/img/feature-002-linha-do-tempo-1280.jpg) |
+
+| Celular: entrar                                           | Celular: histórico                                              | Celular: linha do tempo                                                   |
+| --------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ![Entrada no celular](docs/img/feature-002-login-375.jpg) | ![Histórico no celular](docs/img/feature-002-historico-375.jpg) | ![Linha do tempo no celular](docs/img/feature-002-linha-do-tempo-375.jpg) |
 
 ## Tecnologias
 
@@ -129,6 +137,7 @@ Copie `.env.example` para `.env`. O `.env` nunca vai para o repositório.
 | ----------------------- | ------------------------------------------------------------- |
 | `NODE_ENV`              | `development`, `test` ou `production`                         |
 | `PORT`                  | porta HTTP (padrão 3000)                                      |
+| `TRUST_PROXY_HOPS`      | saltos de proxy confiável. Use `0` em acesso direto (padrão)  |
 | `DATABASE_URL`          | conexão do PostgreSQL                                         |
 | `DATABASE_URL_TEST`     | banco separado para os testes de integração                   |
 | `SESSION_SECRET`        | assina o cookie de sessão; use uma string longa e aleatória   |
@@ -198,14 +207,18 @@ Quando o gateway falha, o pagamento fica `FAILED` com o motivo e a resposta traz
 
 ## Páginas
 
-Renderizadas no servidor com EJS (sem framework de front-end). Contrato em [specs/001-checkout-pix/contracts/pages.md](specs/001-checkout-pix/contracts/pages.md).
+Renderizadas no servidor com EJS (sem framework de front-end). Contratos em [checkout Pix](specs/001-checkout-pix/contracts/pages.md) e [contas e histórico](specs/002-contas-historico/contracts/pages.md).
 
-| Rota                           | O que faz                                                                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /?q=`                     | vitrine: carrossel de destaques, benefícios e produtos; com `q`, resultado da busca por título ou descrição                     |
-| `GET /produtos/:slug`          | detalhe do produto e formulário de compra (nome e e-mail)                                                                       |
-| `POST /produtos/:slug/comprar` | valida, cria o pagamento e redireciona para o status (303). Com erro, volta ao formulário com as mensagens e o que foi digitado |
-| `GET /pagamentos/:id`          | status com o código Pix copiável; consulta a API a cada 5 s enquanto estiver pendente                                           |
+| Rota                           | O que faz                                                                                    |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `GET /?q=`                     | vitrine pública; com `q`, busca por título ou descrição                                      |
+| `GET/POST /cadastro`           | cria a conta, renova o identificador da sessão e entra                                       |
+| `GET/POST /entrar`             | autentica e preserva um retorno interno validado                                             |
+| `POST /sair`                   | destrói a sessão e limpa o cookie                                                            |
+| `GET /produtos/:slug`          | detalhe público; a compra exige conta e usa nome e e-mail editáveis                          |
+| `POST /produtos/:slug/comprar` | valida CSRF, usa a conta e o preço do servidor e redireciona para o status (303)             |
+| `GET /minhas-compras`          | lista somente as compras da conta, dez por página                                            |
+| `GET /pagamentos/:id`          | detalhe do dono, código Pix, polling e linha do tempo; pagamento de outra conta responde 404 |
 
 Como o front-end funciona:
 
@@ -227,22 +240,26 @@ Como o front-end funciona:
 
 Base: `http://localhost:3000/api/v1`. Valores em centavos.
 
-| Método | Rota                          | O que faz                                         |
-| ------ | ----------------------------- | ------------------------------------------------- |
-| GET    | `/health` (fora de `/api/v1`) | saúde do app e do banco                           |
-| GET    | `/products`                   | produtos ativos                                   |
-| POST   | `/payments`                   | cria um pagamento Pix para um produto             |
-| GET    | `/payments/:id`               | consulta um pagamento (sem o e-mail do comprador) |
+| Método | Rota                          | Sessão | O que faz                                                     |
+| ------ | ----------------------------- | ------ | ------------------------------------------------------------- |
+| GET    | `/health` (fora de `/api/v1`) | não    | saúde do app e do banco                                       |
+| GET    | `/products`                   | não    | produtos ativos                                               |
+| POST   | `/auth/register`              | não    | cria conta e inicia sessão                                    |
+| POST   | `/auth/login`                 | não    | autentica e inicia sessão                                     |
+| GET    | `/auth/me`                    | sim    | devolve `{ id, name, email }` da conta                        |
+| POST   | `/auth/logout`                | sim    | encerra a sessão                                              |
+| POST   | `/payments`                   | sim    | cria um pagamento para o produto, usando preço e dono do back |
+| GET    | `/payments?page=1`            | sim    | histórico da conta, dez itens por página                      |
+| GET    | `/payments/:id`               | sim    | detalhe do dono e eventos públicos; terceiro recebe 404       |
 
 ```bash
 # Produtos
 curl http://localhost:3000/api/v1/products
 
-# Criar pagamento (troque o productId por um da lista). O "amountCents" abaixo é ignorado.
-curl -X POST http://localhost:3000/api/v1/payments   -H "Content-Type: application/json"   -d '{"productId":"<id>","customerName":"Fulano de Tal","customerEmail":"fulano@exemplo.com","amountCents":1}'
-
-# Consultar
-curl http://localhost:3000/api/v1/payments/<paymentId>
+# As rotas abaixo exigem o cookie de uma sessão criada por cadastro ou login.
+curl -b cookies.txt http://localhost:3000/api/v1/auth/me
+curl -b cookies.txt "http://localhost:3000/api/v1/payments?page=1"
+curl -b cookies.txt http://localhost:3000/api/v1/payments/<paymentId>
 ```
 
 Resposta de um pagamento:
@@ -259,11 +276,19 @@ Resposta de um pagamento:
   "product": { "slug": "ebook-node-do-zero", "title": "E-book Node.js do Zero" },
   "isSettled": false,
   "createdAt": "2026-11-27T23:45:29.686Z",
-  "updatedAt": "2026-11-27T23:45:30.555Z"
+  "updatedAt": "2026-11-27T23:45:30.555Z",
+  "events": [
+    {
+      "fromStatus": null,
+      "toStatus": "PENDING",
+      "source": "API",
+      "createdAt": "2026-11-27T23:45:29.686Z"
+    }
+  ]
 }
 ```
 
-`isSettled` fica `true` quando o comprador já tem uma resposta (qualquer status diferente de `PENDING`); é o sinal para a página de status parar de consultar. Contrato completo em [specs/001-checkout-pix/contracts/http-api.md](specs/001-checkout-pix/contracts/http-api.md).
+`isSettled` fica `true` quando o comprador já tem uma resposta (qualquer status diferente de `PENDING`); é o sinal para a página de status parar de consultar. Contratos completos em [checkout Pix](specs/001-checkout-pix/contracts/http-api.md) e [contas e histórico](specs/002-contas-historico/contracts/http-api.md).
 
 ## Segurança
 
@@ -278,6 +303,10 @@ Resposta de um pagamento:
 - **Content Security Policy:** o navegador só executa scripts e CSS do próprio site. Por isso não há `<script>` nem estilo inline nas páginas.
 - **Sem XSS nas páginas:** todo dado é escrito com a tag de saída escapada do EJS, que troca `<` e `>` por entidades. Um teste envia `<script>` no nome e confere que a página devolve o texto escapado.
 - **Rate limit da compra:** 10 tentativas por minuto por IP, somando a API e o formulário. Protege a cota do gateway (120 req/min para o servidor inteiro) contra abuso.
+- **Sessão persistente:** o navegador recebe somente o identificador assinado em cookie `HttpOnly` e `SameSite=Lax`; os dados da sessão ficam no PostgreSQL e o identificador é renovado ao entrar.
+- **Senha:** bcrypt com custo 12, limite de 72 bytes e comparação com hash fictício para não revelar se um e-mail existe.
+- **CSRF e tipo de conteúdo:** formulários usam token ligado à sessão; POSTs da API com cookie exigem `application/json`.
+- **Controle por dono:** criação usa o usuário da sessão. Histórico, detalhe e contagem filtram pelo mesmo `userId`; pagamento inexistente, legado ou de outra conta recebe o mesmo 404.
 
 ## Desenvolvimento orientado a especificação
 
@@ -298,6 +327,8 @@ Issue → Specify → Clarify → Plan → Tasks → Implement → Analyze/Check
 
 Para reinstalar o Spec Kit numa máquina nova (requer `git` e `uv`): `npm run speckit:setup`.
 
+Na feature 002, consulte a [especificação](specs/002-contas-historico/spec.md), o [plano](specs/002-contas-historico/plan.md) e as [tarefas](specs/002-contas-historico/tasks.md).
+
 ## Andamento
 
 | Data       | Etapa                | O que foi feito                                                                                                                                                                                                                                                                            |
@@ -313,13 +344,14 @@ Para reinstalar o Spec Kit numa máquina nova (requer `git` e `uv`): `npm run sp
 | 27/11/2026 | Fase 3, páginas      | Vitrine, detalhe e checkout em EJS, página de status com Pix copiável e atualização automática, página de erro HTML, rate limit da compra, CSS responsivo e acessível, prints. 194 testes. Feature 001 completa (56 de 56 tarefas).                                                        |
 | 27/11/2026 | Validação do gateway | `npm run gateway:smoke`: 33 testes reais no staging (todos passaram), investigação de idempotência, persistência, filtro por `reference`, transições contraditórias e webhooks; relatório em `docs/gateway/TEST_REPORT.md`; teste de falha de conexão no adapter.                          |
 | 27/11/2026 | Melhoria da vitrine  | Layout inspirado em marketplaces, imagens dos produtos (campo `imageUrl` + migration), busca, carrossel, fontes próprias, linha do tempo no status, prints de desktop e celular. 201 testes.                                                                                               |
-| _próximo_  | Feature 002          | Contas de usuário, sessão, CSRF e "Minhas compras".                                                                                                                                                                                                                                        |
+| 27/11/2026 | Plano da feature 002 | Especificação, plano, contratos e tarefas para contas de usuário, sessão, CSRF e “Minhas compras”. Codex selecionado como padrão no Spec Kit.                                                                                                                                              |
+| 28/11/2026 | Feature 002 completa | Cadastro, login, logout, sessão no PostgreSQL, CSRF, compra autenticada, histórico paginado e linha do tempo. 260 testes; Compose validado em banco vazio e com compra legada; navegador em 1280 px e 375 px.                                                                              |
 
 ## Uso de inteligência artificial
 
 O desafio permite IA e pede que o uso seja explicado aqui. Registro detalhado por sessão em [docs/AI_USAGE.md](docs/AI_USAGE.md).
 
-**Ferramentas:** Claude (chat), Claude Code e GitHub Spec Kit (que gera templates e comandos para agentes). O Codex CLI está instalado como integração do Spec Kit, mas ainda não foi usado.
+**Ferramentas usadas** Claude (chat), Claude Code, Codex e GitHub Spec Kit.
 
 **Etapas e o que foi feito com ajuda de IA até agora:**
 
@@ -333,11 +365,13 @@ O desafio permite IA e pede que o uso seja explicado aqui. Registro detalhado po
 - **Fase 3 (páginas):** testes das páginas escritos primeiro e vistos falhando; depois templates EJS, CSS, os três scripts do navegador, a página de erro HTML no `errorHandler` e o rate limit, feitos pelo Claude Code. Conferi no navegador (desktop e celular) a compra completa com o gateway real, o botão copiar, a atualização automática e o clique duplo.
 - **Fase 2 (pagamentos):** testes escritos primeiro e vistos falhando; depois adapter do gateway, máquina de estados, módulos de produtos e pagamentos, testes de integração e CI com Postgres, feitos pelo Claude Code seguindo `tasks.md`.
 - **Fase 1 (base):** geração da spec, do plano e das tarefas da feature 001 com o Spec Kit; código da base (config, logger, erros, `/health`, Prisma, Docker, CI) e testes, feitos pelo Claude Code seguindo `tasks.md`.
+- **Feature 002 (contas e histórico):** o Codex implementou a migração aditiva, sessão no PostgreSQL, bcrypt, cadastro, login, logout, CSRF, limites, compra associada à conta, histórico paginado e linha do tempo. Os testes de cada história foram escritos e vistos falhando antes do código correspondente.
+- **Validação da feature 002:** o Codex executou lint, Prettier, TypeScript, build, 260 testes, migração pelo Compose em banco vazio e em banco com compra legada, além do fluxo em navegador com duas contas, teclado e larguras de 1280 px e 375 px. As capturas acima usam somente dados fictícios e gateway simulado.
 - **Documentação:** este README.
 
 **Finalidade:** organizar o trabalho antes de escrever código e ganhar tempo em texto e configuração, num prazo de 3 dias úteis.
 
-**Como revisei e testei:** li e ajustei cada documento; conferi as afirmações sobre o gateway contra a documentação oficial e confirmei com chamadas reais na Fase 0 (`docs/gateway/samples.md`); verifiquei `.specify/integration.json` e a constituição depois da instalação; conferi o SVG renderizado em fundo claro e escuro. Nas fases de código, regras de pagamento terão testes escritos antes da implementação, e nada entra sem que eu consiga explicar.
+**Como revisei e testei:** li e ajustei cada documento; conferi as afirmações sobre o gateway contra a documentação oficial e confirmei com chamadas reais na Fase 0 (`docs/gateway/samples.md`); verifiquei a configuração do Spec Kit e a constituição; conferi o SVG renderizado; acompanhei as falhas esperadas dos testes antes das implementações. A feature 002 terminou com 260 testes aprovados, qualidade e build verdes, migrations conferidas em dois estados de banco e fluxo visual revisado em desktop e celular. O histórico detalhado está em [docs/AI_USAGE.md](docs/AI_USAGE.md).
 
 ## Aplicação hospedada
 
