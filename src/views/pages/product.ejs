@@ -1,5 +1,7 @@
 <%#
-  Detalhe do produto + formulário de compra (GET /produtos/:slug e re-render do POST).
+  Página do produto (GET /produtos/:slug e re-render do POST de compra).
+  Layout inspirado em marketplaces: imagem e descrição à esquerda, "caixa de compra" à direita.
+  No celular a ordem é imagem → caixa de compra → detalhes (preço e botão logo no início).
   Recebe:
     product     ProductDto
     values      { customerName, customerEmail }: o que o comprador digitou (preservado em erro)
@@ -12,17 +14,41 @@
 %>
 <%- include("../partials/head") %>
 
-<p class="breadcrumb"><a href="/">← Todos os produtos</a></p>
+<nav class="breadcrumb" aria-label="Você está em">
+  <a href="/">Início</a>
+  <span aria-hidden="true">›</span>
+  <span aria-current="page"><%= product.title %></span>
+</nav>
 
-<div class="product-layout">
-  <article class="product-detail">
-    <h1><%= product.title %></h1>
-    <p class="product-detail__price"><%= formatBRL(product.priceCents) %></p>
-    <p><%= product.description %></p>
-  </article>
+<div class="product-page">
+  <div class="product-gallery">
+    <%- include("../partials/product-image", { product, priority: true }) %>
+  </div>
 
-  <section class="card checkout" aria-labelledby="checkout-title">
-    <h2 id="checkout-title">Comprar com Pix</h2>
+  <div class="product-page__details">
+    <section class="panel" aria-labelledby="description-title">
+      <h2 id="description-title">Descrição</h2>
+      <p class="product-description"><%= product.description %></p>
+    </section>
+
+    <section class="panel" aria-labelledby="details-title">
+      <h2 id="details-title">Informações do produto</h2>
+      <dl class="specs">
+        <div><dt>Formato</dt><dd>Digital</dd></div>
+        <div><dt>Pagamento</dt><dd>Pix (código copia e cola)</dd></div>
+        <div><dt>Liberação</dt><dd>Imediata, após a aprovação do pagamento</dd></div>
+        <div><dt>Ambiente</dt><dd>Testes (nenhuma cobrança real)</dd></div>
+      </dl>
+    </section>
+  </div>
+
+  <aside class="buy-box" aria-labelledby="buy-box-title">
+    <p class="buy-box__condition">Produto digital · Entrega online</p>
+    <h1 id="buy-box-title" class="buy-box__title"><%= product.title %></h1>
+
+    <p class="buy-box__price"><%= formatBRL(product.priceCents) %></p>
+    <p class="buy-box__pix"><%- include("../partials/icon", { name: "pix" }) %> à vista no Pix</p>
+    <p class="buy-box__perk"><%- include("../partials/icon", { name: "bolt" }) %> Liberação imediata após a aprovação</p>
 
     <% if (formError) { %>
       <div class="alert alert--danger" role="alert">
@@ -34,7 +60,7 @@
     <% } %>
 
     <form
-      class="checkout__form"
+      class="checkout-form"
       method="post"
       action="/produtos/<%= product.slug %>/comprar"
       data-checkout-form
@@ -77,12 +103,19 @@
         <% } %>
       </div>
 
-      <button class="button button--primary button--block" type="submit" data-submit-label="Processando...">
-        Gerar Pix de <%= formatBRL(product.priceCents) %>
+      <button class="button button--primary button--block button--large" type="submit" data-submit-label="Processando...">
+        Comprar agora com Pix
       </button>
-      <p class="hint">Ambiente de testes: o código Pix gerado é simulado e não pode ser pago.</p>
     </form>
-  </section>
+
+    <div class="buy-box__trust">
+      <%- include("../partials/icon", { name: "shield" }) %>
+      <p>
+        <strong>Compra protegida.</strong> O preço vem do nosso servidor e o pagamento é processado
+        pelo gateway Juntos Se Faz em ambiente de testes: o código Pix é simulado e não pode ser pago.
+      </p>
+    </div>
+  </aside>
 </div>
 
 <%- include("../partials/foot", { scripts: ["/js/checkout-form.js"] }) %>

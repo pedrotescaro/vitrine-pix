@@ -1,0 +1,16 @@
+<%#
+  Ícones SVG inline (sem biblioteca, sem requisição extra). Recebe `name`.
+  aria-hidden: são decorativos; o texto ao lado é que informa.
+%>
+<% const paths = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  pix: '<path d="m12 3 4.2 4.2-4.2 4.2-4.2-4.2z"/><path d="m12 12.6 4.2 4.2L12 21l-4.2-4.2z"/><path d="m3 12 4.2-4.2 4.2 4.2-4.2 4.2z"/><path d="m12.6 12 4.2-4.2L21 12l-4.2 4.2z"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  flask: '<path d="M9 3h6"/><path d="M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  chevronLeft: '<path d="m15 6-6 6 6 6"/>',
+  chevronRight: '<path d="m9 6 6 6-6 6"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+}; %>
+<svg class="icon icon--<%= name %>" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><%- paths[name] %></svg>

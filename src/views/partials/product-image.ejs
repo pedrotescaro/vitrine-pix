@@ -1,0 +1,24 @@
+<%#
+  Imagem de capa de um produto, com placeholder quando o produto não tem imagem.
+  Recebe:
+    product   ProductDto (usa imageUrl e title)
+    priority  true para a imagem principal da página (carrega já, sem lazy)
+  width/height reservam o espaço antes de a imagem carregar (evita a página "pular").
+%>
+<% const eager = typeof priority !== "undefined" && priority; %>
+<% if (product.imageUrl) { %>
+  <img
+    class="product-image"
+    src="<%= product.imageUrl %>"
+    alt="<%= product.title %>"
+    width="1200"
+    height="670"
+    loading="<%= eager ? 'eager' : 'lazy' %>"
+    decoding="async"
+    <% if (eager) { %>fetchpriority="high"<% } %>
+  />
+<% } else { %>
+  <div class="product-image product-image--placeholder" role="img" aria-label="<%= product.title %>">
+    <%- include("icon", { name: "file" }) %>
+  </div>
+<% } %>

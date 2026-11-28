@@ -1,30 +1,99 @@
 <%#
-  Vitrine (GET /). Recebe `products`: ProductDto[] (só ativos, ordenados por título).
+  Vitrine (GET /?q=). Recebe:
+    products  ProductDto[] (só ativos, ordenados por título; filtrados se houver busca)
+    search    termo buscado ("" sem busca)
+  Sem busca: carrossel de destaques + faixa de benefícios + grade de produtos.
+  Com busca: cabeçalho com a contagem de resultados + grade.
 %>
 <%- include("../partials/head") %>
 
-<section class="hero">
-  <h1>Produtos digitais com pagamento via Pix</h1>
-  <p>E-books, cursos curtos e templates. Escolha um produto e pague em segundos.</p>
-</section>
+<% const featured = products.filter((product) => product.imageUrl); %>
 
-<% if (products.length === 0) { %>
-  <p class="empty-state">Nenhum produto disponível no momento. Volte mais tarde.</p>
-<% } else { %>
-  <ul class="product-grid" aria-label="Produtos">
-    <% for (const product of products) { %>
-      <li class="card product-card">
-        <h2 class="product-card__title">
-          <a href="/produtos/<%= product.slug %>"><%= product.title %></a>
-        </h2>
-        <p class="product-card__summary"><%= summarize(product.description) %></p>
-        <p class="product-card__price"><%= formatBRL(product.priceCents) %></p>
-        <a class="button button--secondary" href="/produtos/<%= product.slug %>" aria-hidden="true" tabindex="-1">
-          Ver produto
-        </a>
-      </li>
-    <% } %>
+<% if (!search && featured.length > 0) { %>
+  <section class="carousel" aria-label="Destaques" data-carousel>
+    <ul class="carousel__track" data-carousel-track>
+      <% featured.forEach((product, index) => { %>
+        <li class="carousel__slide">
+          <a href="/produtos/<%= product.slug %>" aria-label="<%= product.title %>, <%= formatBRL(product.priceCents) %>">
+            <%- include("../partials/product-image", { product, priority: index === 0 }) %>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+    <%# Botões só aparecem com JavaScript (carousel.js); sem JS, o carrossel rola com o dedo/scroll. %>
+    <div class="carousel__controls" data-carousel-controls hidden>
+      <button class="carousel__arrow carousel__arrow--prev" type="button" data-carousel-prev aria-label="Destaque anterior">
+        <%- include("../partials/icon", { name: "chevronLeft" }) %>
+      </button>
+      <button class="carousel__arrow carousel__arrow--next" type="button" data-carousel-next aria-label="Próximo destaque">
+        <%- include("../partials/icon", { name: "chevronRight" }) %>
+      </button>
+    </div>
+  </section>
+
+  <ul class="benefits" aria-label="Por que comprar aqui">
+    <li class="benefit">
+      <span class="benefit__icon"><%- include("../partials/icon", { name: "pix" }) %></span>
+      <span><strong>Pague com Pix</strong><br /><small>Código copia e cola na hora</small></span>
+    </li>
+    <li class="benefit">
+      <span class="benefit__icon"><%- include("../partials/icon", { name: "bolt" }) %></span>
+      <span><strong>Liberação imediata</strong><br /><small>Assim que o Pix é aprovado</small></span>
+    </li>
+    <li class="benefit">
+      <span class="benefit__icon"><%- include("../partials/icon", { name: "shield" }) %></span>
+      <span><strong>Compra protegida</strong><br /><small>Preço e dados validados no servidor</small></span>
+    </li>
+    <li class="benefit">
+      <span class="benefit__icon"><%- include("../partials/icon", { name: "flask" }) %></span>
+      <span><strong>Ambiente de testes</strong><br /><small>Nenhum pagamento é real</small></span>
+    </li>
   </ul>
 <% } %>
 
-<%- include("../partials/foot") %>
+<section class="catalog" aria-labelledby="catalog-title">
+  <div class="catalog__header">
+    <% if (search) { %>
+      <h1 id="catalog-title" class="catalog__title">
+        <%= products.length %> <%= products.length === 1 ? "resultado" : "resultados" %> para “<%= search %>”
+      </h1>
+      <a href="/">Ver todos os produtos</a>
+    <% } else { %>
+      <h1 id="catalog-title" class="catalog__title">Produtos digitais</h1>
+      <p class="catalog__subtitle">E-books, cursos curtos e templates para aprender e trabalhar melhor.</p>
+    <% } %>
+  </div>
+
+  <% if (products.length === 0) { %>
+    <div class="empty-state">
+      <% if (search) { %>
+        <p>Nenhum produto encontrado. Tente outra palavra ou <a href="/">veja todos os produtos</a>.</p>
+      <% } else { %>
+        <p>Nenhum produto disponível no momento. Volte mais tarde.</p>
+      <% } %>
+    </div>
+  <% } else { %>
+    <ul class="product-grid">
+      <% for (const product of products) { %>
+        <li>
+          <a class="product-card" href="/produtos/<%= product.slug %>">
+            <div class="product-card__media">
+              <%- include("../partials/product-image", { product }) %>
+            </div>
+            <div class="product-card__body">
+              <h2 class="product-card__title"><%= product.title %></h2>
+              <p class="product-card__price"><%= formatBRL(product.priceCents) %></p>
+              <p class="product-card__pix">à vista no Pix</p>
+              <p class="product-card__perk">
+                <%- include("../partials/icon", { name: "bolt" }) %> Liberação imediata
+              </p>
+              <p class="product-card__summary"><%= summarize(product.description, 110) %></p>
+            </div>
+          </a>
+        </li>
+      <% } %>
+    </ul>
+  <% } %>
+</section>
+
+<%- include("../partials/foot", { scripts: ["/js/carousel.js"] }) %>

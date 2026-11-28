@@ -10,27 +10,57 @@
 %>
 <%- include("../partials/head") %>
 
-<p class="breadcrumb"><a href="/">← Voltar para a loja</a></p>
+<%
+  // Linha do tempo simples, como o acompanhamento de pedido de um marketplace.
+  const pending = payment.status === "PENDING";
+  const steps = [
+    { label: "Pedido criado", state: "done" },
+    { label: "Pagamento via Pix", state: pending ? "current" : "done" },
+    { label: pending ? "Aprovação" : status.label, state: pending ? "todo" : (status.tone === "success" || status.tone === "info" ? "done" : "problem") },
+  ];
+%>
+
+<nav class="breadcrumb" aria-label="Você está em">
+  <a href="/">Início</a>
+  <span aria-hidden="true">›</span>
+  <span aria-current="page">Pagamento</span>
+</nav>
 
 <section
-  class="card payment"
+  class="panel payment"
   aria-labelledby="payment-title"
   data-payment-id="<%= payment.id %>"
   data-settled="<%= payment.isSettled %>"
 >
   <header class="payment__header">
-    <h1 id="payment-title"><%= payment.product.title %></h1>
-    <p class="payment__amount"><%= formatBRL(payment.amountCents) %></p>
+    <div class="payment__thumb">
+      <%- include("../partials/product-image", { product: payment.product, priority: true }) %>
+    </div>
+    <div>
+      <h1 id="payment-title" class="payment__title"><%= payment.product.title %></h1>
+      <p class="payment__amount"><%= formatBRL(payment.amountCents) %></p>
+    </div>
   </header>
+
+  <ol class="steps" aria-label="Andamento do pedido">
+    <% for (const step of steps) { %>
+      <li class="steps__item steps__item--<%= step.state %>" <% if (step.state === "current") { %>aria-current="step"<% } %>>
+        <span class="steps__dot" aria-hidden="true"></span>
+        <span><%= step.label %></span>
+      </li>
+    <% } %>
+  </ol>
 
   <p class="payment__status">
     Status: <%- include("../partials/status-badge", { status }) %>
   </p>
   <p class="payment__message"><%= status.message %></p>
 
-  <% if (payment.status === "PENDING" && payment.pixCode) { %>
+  <% if (pending && payment.pixCode) { %>
     <div class="pix">
-      <label class="pix__label" for="pix-code">Código Pix copia e cola</label>
+      <label class="pix__label" for="pix-code">
+        <%- include("../partials/icon", { name: "pix" }) %> Código Pix copia e cola
+      </label>
       <textarea id="pix-code" class="pix__code" readonly rows="3" spellcheck="false"><%= payment.pixCode %></textarea>
       <div class="pix__actions">
         <button class="button button--primary" type="button" data-copy-target="pix-code">
