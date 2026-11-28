@@ -33,7 +33,8 @@ export interface PaymentDto {
   method: string;
   pixCode: string | null;
   failureReason: string | null;
-  product: { slug: string; title: string };
+  /** Dados do produto para a página de status (imagem pode ser null). */
+  product: { slug: string; title: string; imageUrl: string | null };
   /** true quando o comprador já tem resposta (status diferente de PENDING). */
   isSettled: boolean;
   createdAt: string;
@@ -49,7 +50,11 @@ export function toPaymentDto(payment: PaymentWithProduct): PaymentDto {
     method: payment.method,
     pixCode: payment.pixCode,
     failureReason: payment.failureReason,
-    product: { slug: payment.product.slug, title: payment.product.title },
+    product: {
+      slug: payment.product.slug,
+      title: payment.product.title,
+      imageUrl: payment.product.imageUrl,
+    },
     isSettled: isSettled(payment.status),
     createdAt: payment.createdAt.toISOString(),
     updatedAt: payment.updatedAt.toISOString(),

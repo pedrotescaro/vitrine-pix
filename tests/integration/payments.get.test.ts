@@ -35,7 +35,7 @@ describe("GET /api/v1/payments/:id", () => {
       method: "pix",
       pixCode: "SIMULATED_PIX_NOT_PAYABLE_payments_abc",
       failureReason: null,
-      product: { slug: payment.product.slug, title: "E-book Teste" },
+      product: { slug: payment.product.slug, title: "E-book Teste", imageUrl: null },
       isSettled: false,
       createdAt: payment.createdAt.toISOString(),
       updatedAt: payment.updatedAt.toISOString(),

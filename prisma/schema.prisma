@@ -40,6 +40,9 @@ model Product {
   title       String
   description String
   priceCents  Int       @map("price_cents")
+  /// Caminho da imagem de capa servida pelo próprio app (ex.: /img/products/<slug>.webp).
+  /// Opcional: sem imagem, as páginas mostram um placeholder.
+  imageUrl    String?   @map("image_url")
   active      Boolean   @default(true)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   payments    Payment[]

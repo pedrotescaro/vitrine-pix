@@ -10,10 +10,14 @@
 import { existsSync } from "node:fs";
 import { createPrismaClient } from "../src/lib/prisma.js";
 
-/** Preços em centavos, entre R$ 1,00 e R$ 10.000,00 (data-model.md, Product.priceCents). */
+/**
+ * Preços em centavos, entre R$ 1,00 e R$ 10.000,00 (data-model.md, Product.priceCents).
+ * Imagens em src/public/img/products (WebP de 1200 px, servidas pelo próprio app).
+ */
 const products = [
   {
     slug: "ebook-node-do-zero",
+    imageUrl: "/img/products/ebook-node-do-zero.webp",
     title: "E-book Node.js do Zero",
     description:
       "Guia prático de 120 páginas para criar sua primeira API com Node.js e Express: rotas, middlewares, validação e boas práticas de projeto.",
@@ -21,6 +25,7 @@ const products = [
   },
   {
     slug: "curso-postgresql-essencial",
+    imageUrl: "/img/products/curso-postgresql-essencial.webp",
     title: "Curso PostgreSQL Essencial",
     description:
       "Seis aulas curtas em vídeo sobre modelagem, consultas, índices e transações no PostgreSQL, com exercícios para praticar.",
@@ -28,6 +33,7 @@ const products = [
   },
   {
     slug: "template-landing-page",
+    imageUrl: "/img/products/template-landing-page.webp",
     title: "Template de Landing Page",
     description:
       "Landing page responsiva em HTML e CSS puro, pronta para vender um produto digital. Inclui seções de benefícios, depoimentos e FAQ.",
@@ -35,6 +41,7 @@ const products = [
   },
   {
     slug: "kit-planilhas-freelancer",
+    imageUrl: "/img/products/kit-planilhas-freelancer.webp",
     title: "Kit de Planilhas para Freelancer",
     description:
       "Planilhas de precificação, controle de projetos e fluxo de caixa para quem trabalha por conta própria.",
@@ -60,6 +67,7 @@ async function main() {
           title: product.title,
           description: product.description,
           priceCents: product.priceCents,
+          imageUrl: product.imageUrl,
         },
         create: product,
       });
