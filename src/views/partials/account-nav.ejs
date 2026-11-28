@@ -1,0 +1,16 @@
+<%# Ações de conta do cabeçalho, com saída por formulário protegido. %>
+<nav class="account-nav" aria-label="Conta">
+  <% if (account) { %>
+    <a class="account-nav__action" href="/minhas-compras">Minhas compras</a>
+    <span class="account-nav__greeting">Olá, <%= account.name %></span>
+    <% if (token) { %>
+      <form method="post" action="/sair">
+        <%- include("csrf", { token }) %>
+        <button type="submit" class="account-nav__action">Sair</button>
+      </form>
+    <% } %>
+  <% } else { %>
+    <a class="account-nav__action" href="/entrar">Entrar</a>
+    <a class="account-nav__action account-nav__action--emphasis" href="/cadastro">Criar conta</a>
+  <% } %>
+</nav>

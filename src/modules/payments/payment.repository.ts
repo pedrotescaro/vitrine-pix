@@ -7,6 +7,7 @@
  */
 import type {
   Payment,
+  PaymentEvent,
   PaymentEventSource,
   Prisma,
   Product,
@@ -15,9 +16,26 @@ import type { PaymentStatus } from "../../generated/prisma/enums.js";
 import { errors } from "../../errors/app-error.js";
 import type { PrismaClient } from "../../lib/prisma.js";
 
-export type PaymentWithProduct = Payment & { product: Product };
+export type PublicPaymentEvent = Pick<
+  PaymentEvent,
+  "fromStatus" | "toStatus" | "source" | "createdAt"
+>;
+export type PaymentWithProduct = Payment & {
+  product: Product;
+  events: PublicPaymentEvent[];
+};
+
+export interface PaymentHistoryRow {
+  id: string;
+  status: PaymentStatus;
+  amountCents: number;
+  currency: string;
+  createdAt: Date;
+  product: Pick<Product, "slug" | "title" | "imageUrl">;
+}
 
 export interface NewPaymentData {
+  userId: string;
   productId: string;
   customerName: string;
   customerEmail: string;
@@ -97,7 +115,46 @@ export class PaymentRepository {
     });
   }
 
-  findByIdWithProduct(id: string): Promise<PaymentWithProduct | null> {
-    return this.prisma.payment.findUnique({ where: { id }, include: { product: true } });
+  findOwnedByIdWithProduct(id: string, userId: string): Promise<PaymentWithProduct | null> {
+    return this.prisma.payment.findUnique({
+      where: { id, userId },
+      include: {
+        product: true,
+        events: {
+          select: { fromStatus: true, toStatus: true, source: true, createdAt: true },
+          orderBy: [
+            { createdAt: "asc" },
+            { fromStatus: { sort: "asc", nulls: "first" } },
+            { id: "asc" },
+          ],
+        },
+      },
+    });
+  }
+
+  async listOwned(
+    userId: string,
+    page: number,
+    pageSize: number,
+  ): Promise<{ items: PaymentHistoryRow[]; total: number }> {
+    const where = { userId };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.payment.findMany({
+        where,
+        select: {
+          id: true,
+          status: true,
+          amountCents: true,
+          currency: true,
+          createdAt: true,
+          product: { select: { slug: true, title: true, imageUrl: true } },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      this.prisma.payment.count({ where }),
+    ]);
+    return { items, total };
   }
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createPaymentSchema,
   paymentIdParamsSchema,
+  paymentListQuerySchema,
 } from "../../../src/modules/payments/payment.schemas.js";
 
 const valid = {
@@ -75,4 +76,21 @@ describe("paymentIdParamsSchema", () => {
   it.each(["123", "abc", "../etc"])("recusa %s", (id) => {
     expect(paymentIdParamsSchema.safeParse({ id }).success).toBe(false);
   });
+});
+
+describe("paymentListQuerySchema", () => {
+  it.each([
+    [{}, 1],
+    [{ page: "1" }, 1],
+    [{ page: "42" }, 42],
+  ])("normaliza %j para a página %i", (query, page) => {
+    expect(paymentListQuerySchema.parse(query)).toEqual({ page });
+  });
+
+  it.each([{ page: "0" }, { page: "-1" }, { page: "1.5" }, { page: "abc" }, { page: ["1", "2"] }])(
+    "recusa página inválida: %j",
+    (query) => {
+      expect(paymentListQuerySchema.safeParse(query).success).toBe(false);
+    },
+  );
 });

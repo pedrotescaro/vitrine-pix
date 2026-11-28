@@ -199,7 +199,8 @@ code {
   grid-template-columns: auto 1fr;
   grid-template-areas:
     "brand pix"
-    "search search";
+    "search search"
+    "account account";
   align-items: center;
   gap: var(--space-3);
   padding-block: var(--space-3);
@@ -228,6 +229,55 @@ code {
 
 .topbar__pix .icon {
   color: var(--color-teal);
+}
+
+.account-nav {
+  grid-area: account;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.account-nav__greeting {
+  max-width: min(46vw, 11rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-nav__action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-nav__action--emphasis {
+  border-color: rgb(255 255 255 / 45%);
+  padding-inline: var(--space-3);
+}
+
+.account-nav__action:hover {
+  background: rgb(255 255 255 / 13%);
+  color: #fff;
+}
+
+.account-nav__action:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
 }
 
 .search {
@@ -433,6 +483,15 @@ code {
   margin-bottom: var(--space-3);
   font-size: 0.875rem;
   color: var(--color-muted);
+}
+
+.breadcrumb a {
+  color: var(--color-navy);
+  text-underline-offset: 0.2em;
+}
+
+.breadcrumb a:hover {
+  color: var(--color-navy-deep);
 }
 
 .empty-state {
@@ -995,6 +1054,184 @@ code {
   margin-bottom: var(--space-3);
 }
 
+/* ---------- Histórico de compras ---------- */
+.history__header {
+  max-width: 720px;
+  margin-bottom: var(--space-4);
+}
+
+.history__header h1 {
+  margin-bottom: var(--space-2);
+}
+
+.history__summary {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.purchase-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.purchase-card {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+
+.purchase-card:hover {
+  color: var(--color-text);
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+}
+
+.purchase-card__thumb {
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.purchase-card__body {
+  min-width: 0;
+}
+
+.purchase-card__body h2 {
+  margin-bottom: var(--space-1);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.purchase-card__date {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.purchase-card__price {
+  grid-column: 2;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 750;
+  color: var(--color-navy);
+}
+
+.history__empty {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.history__empty h2 {
+  margin-bottom: var(--space-2);
+}
+
+.history__empty-actions,
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.pagination {
+  margin-top: var(--space-4);
+}
+
+.pagination .button--secondary {
+  border-color: var(--color-navy);
+  background: var(--color-surface);
+  color: var(--color-navy);
+}
+
+.pagination .button--secondary:hover {
+  background: var(--color-navy);
+  color: #fff;
+}
+
+.pagination__status {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* Linha do tempo de auditoria do pagamento. */
+.event-history {
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.event-history h2 {
+  margin-bottom: var(--space-3);
+  font-size: 1.25rem;
+}
+
+.event-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-timeline__item {
+  position: relative;
+  padding: 0 0 var(--space-4) 2rem;
+}
+
+.event-timeline__item::before {
+  content: "";
+  position: absolute;
+  top: 0.35rem;
+  left: 0.25rem;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--color-teal-dark);
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.event-timeline__item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1.1rem;
+  bottom: 0;
+  left: 0.59rem;
+  width: 1px;
+  background: var(--color-border);
+}
+
+.event-timeline__heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.event-timeline__heading strong {
+  color: var(--color-navy);
+}
+
+.event-timeline__heading time {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.event-timeline__item p {
+  margin: var(--space-1) 0 0;
+}
+
 .payment__meta {
   margin: var(--space-4) 0 0;
   color: var(--color-muted);
@@ -1039,6 +1276,31 @@ code {
   color: #fff;
 }
 
+/* ---------- Conta ---------- */
+.auth-page {
+  max-width: 28rem;
+  margin: clamp(1.5rem, 5vw, 3.5rem) auto;
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+.auth-page h1 {
+  margin-bottom: var(--space-4);
+}
+
+.auth-page .hint,
+.auth-page .auth-page__alternate {
+  margin-top: var(--space-2);
+}
+
+.auth-page .auth-page__alternate {
+  margin-bottom: 0;
+  text-align: center;
+}
+
+.auth-page .auth-page__alternate a {
+  font-weight: 700;
+}
+
 /* ---------- Desktop (único breakpoint) ---------- */
 @media (min-width: 768px) {
   h1 {
@@ -1046,8 +1308,8 @@ code {
   }
 
   .topbar__inner {
-    grid-template-columns: auto minmax(0, 640px) auto;
-    grid-template-areas: "brand search pix";
+    grid-template-columns: auto minmax(0, 640px) auto auto;
+    grid-template-areas: "brand search pix account";
     justify-content: space-between;
   }
 
@@ -1079,6 +1341,22 @@ code {
   .buy-box {
     position: sticky;
     top: var(--space-3);
+  }
+
+  .purchase-card {
+    grid-template-columns: 132px minmax(0, 1fr) auto;
+    padding: var(--space-4);
+  }
+
+  .purchase-card__body h2 {
+    font-size: 1.125rem;
+  }
+
+  .purchase-card__price {
+    grid-column: 3;
+    grid-row: 1;
+    padding-inline: var(--space-3);
+    font-size: 1.5rem;
   }
 }
 

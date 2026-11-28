@@ -5,19 +5,26 @@
  * (`DATABASE_URL_TEST`, nunca o de desenvolvimento) e o adapter real do gateway
  * apontando para uma URL inventada, interceptada pelo nock.
  */
+import bcrypt from "bcrypt";
 import { pino } from "pino";
+import request from "supertest";
 import { createApp } from "../../src/app.js";
 import type { RateLimitOptions } from "../../src/middlewares/rate-limit.js";
 import { JuntosSeFazGateway } from "../../src/gateways/juntosefaz.gateway.js";
 import { createPrismaClient } from "../../src/lib/prisma.js";
+import { createSessionStore } from "../../src/modules/auth/session.js";
 import { testDatabaseUrl } from "./helpers-env.js";
 
 export const GATEWAY_ORIGIN = "https://gateway.test";
 export const GATEWAY_BASE_URL = `${GATEWAY_ORIGIN}/api/v1`;
+export const TEST_SESSION_SECRET = "segredo-ficticio-dos-testes-de-sessao";
+export const TEST_USER_PASSWORD = "SenhaFicticia123";
 
-export const prisma = createPrismaClient(testDatabaseUrl());
+const databaseUrl = testDatabaseUrl();
+export const prisma = createPrismaClient(databaseUrl);
 
 const silentLogger = pino({ level: "silent" });
+export const testSessionStore = createSessionStore(databaseUrl, silentLogger);
 
 interface TestAppOptions {
   /**
@@ -37,6 +44,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
     },
     paymentRateLimit: options.paymentRateLimit ?? { windowMs: 60_000, limit: 1000 },
     prisma,
+    session: { store: testSessionStore.store, secret: TEST_SESSION_SECRET, secureCookies: false },
     gateway: new JuntosSeFazGateway({
       baseUrl: GATEWAY_BASE_URL,
       token: "token-de-teste",
@@ -57,6 +65,46 @@ export const hangingFetch: typeof fetch = (_url, init) =>
   });
 
 let productCounter = 0;
+let userCounter = 0;
+
+/** Cria uma conta fictícia com hash de baixo custo para a suíte. */
+export async function createUser(
+  overrides: { name?: string; email?: string; password?: string } = {},
+) {
+  userCounter += 1;
+  return prisma.user.create({
+    data: {
+      name: overrides.name ?? `Pessoa Teste ${userCounter}`,
+      email: (overrides.email ?? `pessoa-${userCounter}@example.test`).trim().toLowerCase(),
+      passwordHash: await bcrypt.hash(overrides.password ?? TEST_USER_PASSWORD, 4),
+    },
+  });
+}
+
+export async function loginAgent(
+  app = buildTestApp(),
+  user?: { email: string },
+  password = TEST_USER_PASSWORD,
+) {
+  const account = user ?? (await createUser());
+  const agent = request.agent(app);
+  await agent.post("/api/v1/auth/login").send({ email: account.email, password }).expect(200);
+  return agent;
+}
+
+export function readCsrfToken(html: string): string {
+  const token = /name="_csrf"\s+value="([^"]+)"/.exec(html)?.[1];
+  if (!token) throw new Error("O formulário precisa conter um token CSRF.");
+  return token;
+}
+
+export async function getCsrfToken(
+  agent: ReturnType<typeof request.agent>,
+  path: string,
+): Promise<string> {
+  const response = await agent.get(path).expect(200);
+  return readCsrfToken(response.text);
+}
 
 /** Cria um produto no banco de teste. */
 export function createProduct(

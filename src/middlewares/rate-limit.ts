@@ -11,9 +11,10 @@
  * O contador fica na memória do processo (store padrão). Com várias instâncias do app,
  * o certo seria um store compartilhado (Redis); para este projeto, uma instância basta.
  */
-import type { RequestHandler } from "express";
-import { rateLimit } from "express-rate-limit";
+import type { Request, RequestHandler } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { AppError } from "../errors/app-error.js";
+import { normalizeEmail } from "../modules/auth/auth.schemas.js";
 
 export interface RateLimitOptions {
   /** Janela de tempo, em ms. */
@@ -45,3 +46,40 @@ export function createPaymentRateLimit(options: RateLimitOptions): RequestHandle
     },
   });
 }
+
+function authIp(req: Request): string {
+  return ipKeyGenerator(req.ip ?? req.socket.remoteAddress ?? "unknown");
+}
+
+export function createAuthLimiters() {
+  const options = {
+    windowMs: 15 * 60_000,
+    limit: 5,
+    standardHeaders: "draft-8" as const,
+    legacyHeaders: false,
+    handler: ((_req, _res, next) => {
+      next(
+        new AppError(
+          429,
+          "rate_limited",
+          "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
+        ),
+      );
+    }) satisfies RequestHandler,
+  };
+  return {
+    register: rateLimit({ ...options, keyGenerator: authIp }),
+    login: rateLimit({
+      ...options,
+      skipSuccessfulRequests: true,
+      requestWasSuccessful: (_req, res) => res.statusCode !== 401,
+      keyGenerator: (req) => {
+        const body = req.body as { email?: unknown } | undefined;
+        const email = typeof body?.email === "string" ? normalizeEmail(body.email) : "";
+        return `${authIp(req)}|${email.length <= 254 ? email : ""}`;
+      },
+    }),
+  };
+}
+
+export type AuthLimiters = ReturnType<typeof createAuthLimiters>;

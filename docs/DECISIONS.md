@@ -173,3 +173,62 @@ A base é CSS (`overflow-x` + `scroll-snap`), que funciona sem JS e com o dedo n
 ## 2026-11-27: Prints gerados com puppeteer-core fora do projeto
 
 O `--screenshot` do Edge sem janela captura antes de as imagens decodificarem. Para os prints do README usei o `puppeteer-core` (instalado só numa pasta temporária, não é dependência do projeto), que espera as imagens carregarem e permite largura de celular (390 px).
+
+## 2026-11-27 · Decisões planejadas para contas e histórico
+
+- **Sessão** A tabela `session` entra na migração Prisma para que a estrutura siga o histórico de migrações. `connect-pg-simple` usa essa tabela para guardar e expirar sessões.
+- **CSRF** Formulários das páginas usam `csrf-csrf`, ligado ao identificador da sessão. A API com cookie exige `application/json` nos POSTs e mantém o acesso da mesma origem. O contrato prevê testes de conteúdo e renovação de sessão.
+- **Pagamentos anteriores** Os registros legados ficam com `userId` nulo. A consulta autenticada exige propriedade e devolve 404 para esses registros.
+- **Senha** O plano usa bcrypt com custo 12 e teto de 72 bytes. A escolha entre o pacote nativo e `bcryptjs` depende do teste na imagem `node:24-alpine`.
+- **Limites** Login compartilha contagem de falhas por IP e e-mail normalizado entre página e API. A janela é de 15 minutos com cinco tentativas. Para cadastro, o plano adota cinco tentativas por IP na mesma janela. A compra segue com o limite existente de dez por minuto por IP.
+
+Os contratos e a validação prevista estão no [plano da feature 002](../specs/002-contas-historico/plan.md).
+
+## 2026-11-27 · Dependências escolhidas para a feature 002
+
+O `bcrypt` nativo 6.0.0 foi instalado em um contêiner descartável `node:24-alpine` com Node 24.22.3 em Linux x64. O teste gerou um hash de custo 12, aceitou a senha correta e recusou uma senha diferente. A imagem usada tem digest `sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5`. O plano segue com o pacote nativo.
+
+| Uso                         | Versão fixada              | Tipos fixados                    |
+| --------------------------- | -------------------------- | -------------------------------- |
+| Sessão HTTP                 | `express-session` 1.19.0   | `@types/express-session` 1.19.0  |
+| Sessões no PostgreSQL       | `connect-pg-simple` 10.0.0 | `@types/connect-pg-simple` 7.0.3 |
+| Hash de senha               | `bcrypt` 6.0.0             | `@types/bcrypt` 6.0.0            |
+| Proteção dos formulários    | `csrf-csrf` 4.1.0          | Incluídos no pacote              |
+| Leitura dos cookies do CSRF | `cookie-parser` 1.4.7      | `@types/cookie-parser` 1.4.10    |
+
+O pacote de tipos do `connect-pg-simple` descreve `close()` como `void`, mas a chamada retorna uma promessa na versão instalada. O encerramento do servidor pode aguardar `Promise.resolve(store.close())`, que preserva o retorno assíncrono e é aceito pelo TypeScript. A composição do store foi validada com `conString` e sem criação automática de tabela.
+
+As alternativas e o papel de cada dependência estão na [pesquisa da feature](../specs/002-contas-historico/research.md). A integração da sessão com o aplicativo e com o banco começa na fase seguinte.
+
+## 2026-11-27 · Infraestrutura de sessão e migração da feature 002
+
+- A migração do Prisma cria `users` e `session` e aplica a FK de `payments.user_id` em uma transação. O campo aceita `NULL` para preservar compras da 001. O banco rejeita referências a contas inexistentes e bloqueia a exclusão de uma conta com compras.
+- O servidor monta um store PostgreSQL com `conString` e `createTableIfMissing: false`. O Express recebe o store por injeção. No desligamento, o servidor aguarda o fim das requisições e fecha o store junto com o Prisma.
+- O cookie `vp.sid` usa `HttpOnly`, `SameSite=Lax` e `Secure` em produção. Uma sessão ativa renova seu prazo de sete dias por `rolling` no Express e `touch` no store. A visita anônima à vitrine não inicia uma sessão persistente.
+
+## 2026-11-27 · Cadastro, login e saída
+
+- HTML e API compartilham a validação e o serviço de contas. A restrição única do PostgreSQL decide qual cadastro simultâneo fica com o e-mail. O login compara com um hash fictício quando o e-mail é desconhecido e devolve o mesmo erro que em caso de senha incorreta.
+- Cadastro e login salvam a sessão com um novo identificador. O token dos formulários é vinculado ao identificador vigente. A saída por POST destrói a sessão no PostgreSQL e expira o cookie. Os POSTs da API de conta exigem `application/json`.
+- A aplicação compartilha o contador de login entre página e API. O acesso direto usa `TRUST_PROXY_HOPS=0` para que o limite por IP não dependa de cabeçalhos enviados pelo cliente. Em deploy com proxy HTTPS, informe o número de saltos confiáveis e use um proxy que sobrescreva os cabeçalhos encaminhados.
+
+## 2026-11-28 · Compra autenticada e consulta por dono
+
+- O `userId` é um argumento separado do input HTTP no `PaymentService`. Controllers obtêm a conta já validada de `res.locals.currentUser`; qualquer `userId` enviado no body é descartado pelo schema e não participa da decisão de propriedade.
+- A consulta do detalhe combina `id` e `userId` no repositório. Pagamento inexistente, de outra conta ou legado com dono nulo recebe o mesmo 404, sem revelar a existência do registro.
+- As guardas de sessão, JSON e CSRF vêm antes do limitador compartilhado de compra. Requisições que não podem chegar ao gateway recebem 401, 415 ou 403 sem consumir a cota. API e página ainda compartilham o mesmo contador depois dessas guardas.
+- O polling trata 401 como encerramento da sessão, anuncia a recuperação numa região viva e oferece login com retorno ao pagamento. Ele não agenda outra consulta depois de 401 ou 404. Falha transitória de rede continua tentando no ciclo seguinte, e o limite de dez minutos ainda oferece recarga manual.
+
+## 2026-11-28 · Histórico paginado e projeção de eventos
+
+- O histórico usa página positiva, tamanho fixo de dez itens e ordenação `createdAt DESC, id DESC`. Consulta e contagem rodam na mesma transação do Prisma com o mesmo filtro `userId`, evitando total de outra conta ou diferença de escopo entre a lista e a contagem.
+- Página além do fim é válida e retorna lista vazia com os totais reais. A interface oferece retorno para a última página disponível e para a vitrine; conta sem compras recebe um estado vazio próprio.
+- O detalhe consulta eventos junto com o pagamento do dono. A ordenação usa data crescente, evento com `fromStatus` nulo primeiro no empate e `id ASC` como último desempate.
+- O DTO de evento é uma projeção explícita de `fromStatus`, `toStatus`, `source` e `createdAt`. `payload`, identificadores internos do gateway e contato do comprador não saem do repositório nessa leitura.
+
+## 2026-11-28 · Validação final isolada da feature 002
+
+- A validação final roda em uma cópia descartável do checkout, sem copiar nem ler `.env`. Segredos e contas usados nos testes são fictícios. Isso impede que a suíte ou o navegador chamem serviços reais por engano.
+- A compatibilidade de migração é comprovada em dois estados: banco vazio e banco com as migrations da 001, produto, pagamento sem dono e evento. O segundo cenário é inicializado pelo Compose e precisa preservar o pagamento legado com `user_id = NULL`.
+- O navegador recebe um `PaymentGateway` simulado por injeção no `createApp`. Assim o fluxo visual cobre sessão, histórico e privacidade sem depender de token, rede externa ou comportamento instável do staging.
+- As capturas oficiais usam JPEG, o formato produzido pelo navegador de validação, e ficam em `docs/img/` nas larguras de 1280 px e 375 px. Nenhuma biblioteca de navegador foi adicionada ao projeto.

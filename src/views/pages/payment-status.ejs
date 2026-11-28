@@ -4,6 +4,7 @@
     payment  PaymentDto (sem e-mail do comprador)
     status   statusView(payment.status): rótulo, tom e mensagem
     failure  explicação do motivo quando FAILED, senão null
+    loginUrl rota de entrada com retorno seguro para este pagamento
 
   `data-payment-id` e `data-settled` alimentam o /js/payment-status.js, que consulta a API
   a cada 5 s enquanto o pagamento estiver pendente e recarrega a página quando o status muda.
@@ -71,6 +72,9 @@
       <p class="hint">Ambiente de testes: este código é simulado e não pode ser pago.</p>
     </div>
 
+  <% } %>
+
+  <% if (pending) { %>
     <div class="auto-refresh" data-auto-refresh>
       <p class="hint" role="status" aria-live="polite" data-auto-refresh-status>
         Atualizando automaticamente a cada 5 segundos.
@@ -78,6 +82,9 @@
       <button class="button button--secondary" type="button" data-reload hidden>
         Recarregar status
       </button>
+      <a class="button button--primary" href="<%= loginUrl %>" data-login-again hidden>
+        Entrar novamente
+      </a>
     </div>
   <% } %>
 
@@ -90,6 +97,30 @@
   <% if (["FAILED", "DECLINED", "EXPIRED", "CANCELLED"].includes(payment.status)) { %>
     <a class="button button--primary" href="/produtos/<%= payment.product.slug %>">Tentar novamente</a>
   <% } %>
+
+  <section class="event-history" aria-labelledby="event-history-title">
+    <h2 id="event-history-title">Linha do tempo</h2>
+    <% if (payment.events.length > 0) { %>
+      <ol class="event-timeline">
+        <% for (const event of payment.events) { %>
+          <li class="event-timeline__item">
+            <div class="event-timeline__heading">
+              <strong><%= eventSourceLabel(event) %></strong>
+              <time datetime="<%= event.createdAt %>"><%= formatDateTime(event.createdAt) %></time>
+            </div>
+            <p>
+              <% if (event.fromStatus) { %>
+                <%= statusView(event.fromStatus).label %> →
+              <% } %>
+              <strong><%= statusView(event.toStatus).label %></strong>
+            </p>
+          </li>
+        <% } %>
+      </ol>
+    <% } else { %>
+      <p class="hint">Nenhuma atualização registrada para este pagamento.</p>
+    <% } %>
+  </section>
 
   <p class="payment__meta">Pedido <code><%= payment.id %></code></p>
 </section>

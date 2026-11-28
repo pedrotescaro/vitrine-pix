@@ -4,13 +4,14 @@
  *
  * Desligamento gracioso: ao receber SIGTERM (Docker, deploy) ou SIGINT (Ctrl+C),
  * o servidor para de aceitar conexões, termina as requisições em andamento e
- * fecha o banco antes de sair. Assim nenhuma compra fica pela metade.
+ * fecha as conexões do Prisma e do store de sessões antes de sair.
  */
 import { createApp } from "./app.js";
 import { EnvValidationError, loadEnv, type Env } from "./config/env.js";
 import { JuntosSeFazGateway } from "./gateways/juntosefaz.gateway.js";
 import { createLogger } from "./lib/logger.js";
 import { createPrismaClient } from "./lib/prisma.js";
+import { createSessionStore } from "./modules/auth/session.js";
 
 /** Tempo máximo esperando requisições terminarem antes de forçar a saída. */
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -31,6 +32,7 @@ function readEnvOrExit(): Env {
 const env = readEnvOrExit();
 const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === "development" });
 const prisma = createPrismaClient(env.DATABASE_URL);
+const sessionStore = createSessionStore(env.DATABASE_URL, logger);
 
 const gateway = new JuntosSeFazGateway({
   baseUrl: env.JUNTOSEFAZ_BASE_URL,
@@ -41,11 +43,17 @@ const gateway = new JuntosSeFazGateway({
 
 const app = createApp({
   logger,
+  trustProxyHops: env.TRUST_PROXY_HOPS,
   checkDatabase: async () => {
     await prisma.$queryRaw`SELECT 1`;
   },
   prisma,
   gateway,
+  session: {
+    store: sessionStore.store,
+    secret: env.SESSION_SECRET,
+    secureCookies: env.NODE_ENV === "production",
+  },
 });
 
 if (!env.JUNTOSEFAZ_TOKEN) {
@@ -59,7 +67,11 @@ const server = app.listen(env.PORT, () => {
   );
 });
 
+let shuttingDown = false;
+
 function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
   logger.info({ signal }, "desligando...");
 
   const forceExit = setTimeout(() => {
@@ -69,14 +81,13 @@ function shutdown(signal: string) {
   forceExit.unref();
 
   server.close(() => {
-    prisma
-      .$disconnect()
+    Promise.all([prisma.$disconnect(), sessionStore.close()])
       .then(() => {
         logger.info("desligado");
         process.exit(0);
       })
       .catch((error: unknown) => {
-        logger.error({ err: error }, "erro ao fechar o banco");
+        logger.error({ err: error }, "erro ao fechar as conexões do banco");
         process.exit(1);
       });
   });

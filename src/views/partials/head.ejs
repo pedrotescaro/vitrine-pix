@@ -51,6 +51,11 @@
           <%- include("icon", { name: "pix" }) %>
           <span>Pague com <strong>Pix</strong></span>
         </p>
+
+        <%- include("account-nav", {
+          account: typeof currentUser === "undefined" ? null : currentUser,
+          token: typeof csrfToken === "undefined" ? null : csrfToken
+        }) %>
       </div>
 
       <nav class="categories" aria-label="Categorias">

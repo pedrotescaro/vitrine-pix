@@ -1,3 +1,4 @@
+import session from "express-session";
 import { pino } from "pino";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
@@ -16,6 +17,11 @@ function buildApp(checkDatabase: () => Promise<void>) {
     // O /health não usa banco nem gateway diretamente: objetos vazios bastam aqui.
     prisma: {} as PrismaClient,
     gateway: {} as PaymentGateway,
+    session: {
+      store: new session.MemoryStore(),
+      secret: "segredo-ficticio-do-teste-de-health",
+      secureCookies: false,
+    },
   });
 }
 

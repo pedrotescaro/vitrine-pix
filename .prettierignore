@@ -8,3 +8,4 @@ package-lock.json
 .agents/
 .claude/
 *.svg
+docs/prompts/feature-002.md

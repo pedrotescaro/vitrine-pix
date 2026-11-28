@@ -5,7 +5,7 @@
  * cada regra de texto ter teste unitário (tests/unit/pages/view-helpers.test.ts).
  * São registradas em `app.locals`, então qualquer view pode chamá-las.
  */
-import type { PaymentStatus } from "../../generated/prisma/enums.js";
+import type { PaymentEventSource, PaymentStatus } from "../../generated/prisma/enums.js";
 
 export { formatBRL } from "../../lib/money.js";
 
@@ -74,6 +74,31 @@ const GENERIC_FAILURE = "Não foi possível concluir a cobrança.";
 
 export function failureMessage(reason: string | null): string {
   return (reason && FAILURE_MESSAGES[reason]) ?? GENERIC_FAILURE;
+}
+
+const EVENT_SOURCE_LABELS: Readonly<Record<PaymentEventSource, string>> = {
+  API: "API",
+  WEBHOOK: "Webhook",
+  POLL: "Consulta",
+  MANUAL: "Manual",
+  SIMULATOR: "Simulador",
+};
+
+export function eventSourceLabel(event: {
+  fromStatus: PaymentStatus | null;
+  source: PaymentEventSource;
+}): string {
+  return event.fromStatus === null ? "Criação" : EVENT_SOURCE_LABELS[event.source];
+}
+
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Sao_Paulo",
+});
+
+export function formatDateTime(value: string | Date): string {
+  return DATE_TIME_FORMATTER.format(typeof value === "string" ? new Date(value) : value);
 }
 
 /**
