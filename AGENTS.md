@@ -23,20 +23,21 @@ Pedro, estudante de ADS. Ele vai apresentar este código numa entrevista técnic
 
 ## Comandos do projeto
 
-| Ação                       | Comando                                                     |
-| -------------------------- | ----------------------------------------------------------- |
-| Subir tudo (app + banco)   | `docker compose up --build`                                 |
-| Subir só o banco           | `docker compose up -d db`                                   |
-| Desenvolvimento            | `npm run dev`                                               |
-| Testes (unit + integração) | `npm test` (banco de teste no Docker)                       |
-| Só unitários / integração  | `npm run test:unit` / `npm run test:integration`            |
-| Smoke contra o staging     | `npm run test:smoke` (só com token; nunca na CI)            |
-| Amostras reais do gateway  | `npm run gateway:samples`                                   |
-| Qualidade                  | `npm run lint && npm run format:check && npm run typecheck` |
-| Migrations                 | `npm run db:migrate`                                        |
-| Seed                       | `npm run db:seed`                                           |
-| Build                      | `npm run build`                                             |
-| Spec Kit                   | `npm run speckit:check`                                     |
+| Ação                       | Comando                                                            |
+| -------------------------- | ------------------------------------------------------------------ |
+| Subir tudo (app + banco)   | `docker compose up --build`                                        |
+| Subir só o banco           | `docker compose up -d db`                                          |
+| Desenvolvimento            | `npm run dev`                                                      |
+| Testes (unit + integração) | `npm test` (banco de teste no Docker)                              |
+| Só unitários / integração  | `npm run test:unit` / `npm run test:integration`                   |
+| Smoke contra o staging     | `npm run test:smoke` (só com token; nunca na CI)                   |
+| Amostras reais do gateway  | `npm run gateway:samples`                                          |
+| Validação real do gateway  | `npm run gateway:smoke` (relatório em docs/gateway/TEST_REPORT.md) |
+| Qualidade                  | `npm run lint && npm run format:check && npm run typecheck`        |
+| Migrations                 | `npm run db:migrate`                                               |
+| Seed                       | `npm run db:seed`                                                  |
+| Build                      | `npm run build`                                                    |
+| Spec Kit                   | `npm run speckit:check`                                            |
 
 Mantenha esta tabela atualizada quando criar scripts.
 

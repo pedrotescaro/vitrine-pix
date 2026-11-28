@@ -30,7 +30,8 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:smoke": "vitest run --project smoke",
-    "build:assets": "node --input-type=module -e \"import { cpSync } from 'node:fs'; for (const dir of ['views', 'public']) cpSync('src/' + dir, 'dist/src/' + dir, { recursive: true });\""
+    "build:assets": "node --input-type=module -e \"import { cpSync } from 'node:fs'; for (const dir of ['views', 'public']) cpSync('src/' + dir, 'dist/src/' + dir, { recursive: true });\"",
+    "gateway:smoke": "tsx scripts/gateway-smoke.ts"
   },
   "type": "module",
   "dependencies": {

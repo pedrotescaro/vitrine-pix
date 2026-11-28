@@ -42,6 +42,8 @@ Planejadas (marcadas conforme forem entregues):
 - [x] Checkout Pix: formulário com validação no navegador e no servidor, erros ao lado dos campos, proteção contra clique duplo (Fase 3)
 - [x] Página de status com código Pix copiável e atualização automática a cada 5 s (Fase 3)
 - [x] Limite de tentativas de compra por IP (rate limit) e página de erro amigável (Fase 3)
+- [x] Vitrine com imagens dos produtos, carrossel de destaques, busca e categorias; página de produto com caixa de compra (melhoria da vitrine)
+- [x] Validação real do gateway com relatório (`npm run gateway:smoke`, [docs/gateway/TEST_REPORT.md](docs/gateway/TEST_REPORT.md))
 - [ ] Cadastro, login e logout com sessão segura
 - [ ] "Minhas compras" com linha do tempo de eventos de cada pagamento
 - [ ] Atualizar status (reconciliação com o gateway) e cancelamento de pagamento pendente
@@ -51,29 +53,34 @@ Planejadas (marcadas conforme forem entregues):
 
 ### Prints
 
-| Vitrine                                          | Produto e checkout                                                    |
-| ------------------------------------------------ | --------------------------------------------------------------------- |
-| ![Vitrine com os produtos](docs/img/vitrine.png) | ![Página do produto com o formulário de compra](docs/img/produto.png) |
+| Vitrine                                                               | Produto e caixa de compra                                               |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ![Vitrine com carrossel, benefícios e produtos](docs/img/vitrine.png) | ![Página do produto com imagem e caixa de compra](docs/img/produto.png) |
 
-| Status do pagamento (atualiza sozinho)                                              | Página de erro                                |
-| ----------------------------------------------------------------------------------- | --------------------------------------------- |
-| ![Página de status com o código Pix e o botão copiar](docs/img/status-pendente.png) | ![Página 404 amigável](docs/img/erro-404.png) |
+| Status do pagamento (atualiza sozinho)                                            | Busca                                     |
+| --------------------------------------------------------------------------------- | ----------------------------------------- |
+| ![Página de status com linha do tempo e código Pix](docs/img/status-pendente.png) | ![Resultado de busca](docs/img/busca.png) |
+
+| Celular: vitrine                                    | Celular: produto                                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| ![Vitrine no celular](docs/img/celular-vitrine.png) | ![Produto no celular, com preço logo após a imagem](docs/img/celular-produto.png) |
 
 ## Tecnologias
 
-| Camada       | Escolha                                                          |
-| ------------ | ---------------------------------------------------------------- |
-| Runtime      | Node.js 24 LTS + TypeScript (strict)                             |
-| Web          | Express 5, EJS (SSR), CSS próprio, JavaScript vanilla            |
-| Banco        | PostgreSQL 16 + Prisma                                           |
-| Validação    | Zod (body, query, params e variáveis de ambiente)                |
-| Autenticação | express-session + connect-pg-simple + bcrypt                     |
-| Segurança    | helmet, express-rate-limit, csrf-csrf, cookies httpOnly/sameSite |
-| Integração   | fetch nativo com timeout (AbortController) e retry com backoff   |
-| Logs         | pino + pino-http com redação de segredos                         |
-| Testes       | Vitest, Supertest, nock                                          |
-| Infra        | Docker, Docker Compose, GitHub Actions                           |
-| Processo     | GitHub Spec Kit v1.4.5                                           |
+| Camada       | Escolha                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| Runtime      | Node.js 24 LTS + TypeScript (strict)                                                      |
+| Web          | Express 5, EJS (SSR), CSS próprio, JavaScript vanilla                                     |
+| Interface    | fontes Bricolage Grotesque e Plus Jakarta Sans (SIL OFL, servidas pelo app), imagens WebP |
+| Banco        | PostgreSQL 16 + Prisma                                                                    |
+| Validação    | Zod (body, query, params e variáveis de ambiente)                                         |
+| Autenticação | express-session + connect-pg-simple + bcrypt                                              |
+| Segurança    | helmet, express-rate-limit, csrf-csrf, cookies httpOnly/sameSite                          |
+| Integração   | fetch nativo com timeout (AbortController) e retry com backoff                            |
+| Logs         | pino + pino-http com redação de segredos                                                  |
+| Testes       | Vitest, Supertest, nock                                                                   |
+| Infra        | Docker, Docker Compose, GitHub Actions                                                    |
+| Processo     | GitHub Spec Kit v1.4.5                                                                    |
 
 ## Como rodar localmente
 
@@ -101,17 +108,18 @@ npm run dev               # recarrega a cada alteração
 
 ### Scripts
 
-| Script                                           | O que faz                                                                   |
-| ------------------------------------------------ | --------------------------------------------------------------------------- |
-| `npm run dev`                                    | servidor em modo desenvolvimento (tsx watch, logs coloridos)                |
-| `npm run build` / `npm start`                    | compila para `dist/` e roda a versão compilada                              |
-| `npm test`                                       | testes unitários + integração (precisa do banco: `docker compose up -d db`) |
-| `npm run test:unit` / `npm run test:integration` | só um dos grupos                                                            |
-| `npm run test:smoke`                             | chama o staging real (só com `JUNTOSEFAZ_TOKEN`; fora da CI)                |
-| `npm run gateway:samples`                        | grava respostas reais do gateway em `docs/gateway/samples.md`               |
-| `npm run lint` / `npm run format`                | ESLint / Prettier                                                           |
-| `npm run typecheck`                              | checagem de tipos do TypeScript                                             |
-| `npm run db:migrate` / `npm run db:seed`         | migrations do Prisma / produtos de exemplo                                  |
+| Script                                           | O que faz                                                                                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`                                    | servidor em modo desenvolvimento (tsx watch, logs coloridos)                                                                   |
+| `npm run build` / `npm start`                    | compila para `dist/` e roda a versão compilada                                                                                 |
+| `npm test`                                       | testes unitários + integração (precisa do banco: `docker compose up -d db`)                                                    |
+| `npm run test:unit` / `npm run test:integration` | só um dos grupos                                                                                                               |
+| `npm run test:smoke`                             | chama o staging real (só com `JUNTOSEFAZ_TOKEN`; fora da CI)                                                                   |
+| `npm run gateway:samples`                        | grava respostas reais do gateway em `docs/gateway/samples.md`                                                                  |
+| `npm run gateway:smoke`                          | valida o gateway com ~40 requisições reais e atualiza `docs/gateway/TEST_REPORT.md` (sai com 1 se um teste obrigatório falhar) |
+| `npm run lint` / `npm run format`                | ESLint / Prettier                                                                                                              |
+| `npm run typecheck`                              | checagem de tipos do TypeScript                                                                                                |
+| `npm run db:migrate` / `npm run db:seed`         | migrations do Prisma / produtos de exemplo                                                                                     |
 
 ## Variáveis de ambiente
 
@@ -137,6 +145,25 @@ Copie `.env.example` para `.env`. O `.env` nunca vai para o repositório.
 **Juntos Se Faz (staging).** Tem documentação pública, token de testes self-service e é o gateway da própria empresa. A Pagsmile fica como próximo passo: o código depende de uma interface `PaymentGateway`, então um segundo provedor entra como outro adapter, sem mexer nas regras de negócio.
 
 Referência técnica completa em [docs/gateway/juntosefaz.md](docs/gateway/juntosefaz.md).
+
+## Validação do gateway
+
+O gateway foi validado com requisições reais ao staging (`npm run gateway:smoke`). Relatório completo, com respostas sanitizadas e análise, em [docs/gateway/TEST_REPORT.md](docs/gateway/TEST_REPORT.md).
+
+| Verificação                                                 | Resultado                                                              |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Conectividade (`/health`, `/balance`)                       | ✅ Operacional                                                         |
+| Autenticação Bearer (válido, ausente, inválido)             | ✅ Operacional                                                         |
+| Criação de pagamento (201, todos os campos, status forçado) | ✅ Operacional                                                         |
+| Geração de Pix                                              | ✅ Simulada (`SIMULATED_PIX_NOT_PAYABLE_...`)                          |
+| Aprovação, cancelamento, reembolso e demais ações           | ✅ Simuladas                                                           |
+| Erros 400, 401, 404, 413 e 422                              | ✅ Conforme a documentação (429, 500, 503 e timeout testados com mock) |
+| Idempotência                                                | ⚠️ Ausente no gateway: mesmo `reference` gera ids diferentes           |
+| Persistência de status                                      | ⚠️ Não persiste: aprovar e consultar devolve `pending`                 |
+| Webhooks                                                    | ⚠️ Sem entrega nem assinatura documentadas                             |
+| **Diagnóstico**                                             | **✅ Operacional: 33 de 33 testes reais passaram**                     |
+
+Cada limitação já tem tratamento no back-end do Vitrine Pix (banco como fonte da verdade, máquina de estados, `reference` único, timeout sem retry).
 
 ## Como funciona a integração
 
@@ -175,7 +202,7 @@ Renderizadas no servidor com EJS (sem framework de front-end). Contrato em [spec
 
 | Rota                           | O que faz                                                                                                                       |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /`                        | vitrine com os produtos ativos                                                                                                  |
+| `GET /?q=`                     | vitrine: carrossel de destaques, benefícios e produtos; com `q`, resultado da busca por título ou descrição                     |
 | `GET /produtos/:slug`          | detalhe do produto e formulário de compra (nome e e-mail)                                                                       |
 | `POST /produtos/:slug/comprar` | valida, cria o pagamento e redireciona para o status (303). Com erro, volta ao formulário com as mensagens e o que foi digitado |
 | `GET /pagamentos/:id`          | status com o código Pix copiável; consulta a API a cada 5 s enquanto estiver pendente                                           |
@@ -183,11 +210,15 @@ Renderizadas no servidor com EJS (sem framework de front-end). Contrato em [spec
 Como o front-end funciona:
 
 - **Mesma regra de negócio da API.** As páginas usam os mesmos services que a API (`ProductService`, `PaymentService`), então o comportamento é idêntico.
-- **JavaScript mínimo, só onde ajuda.** Três arquivos pequenos em `src/public/js/`, sem biblioteca:
+- **Layout inspirado em marketplaces (como o Mercado Livre), com cores próprias.** Barra superior com busca e categorias, carrossel de banners, faixa de benefícios, cards com o preço em destaque e "à vista no Pix", página de produto com imagem à esquerda e caixa de compra fixa à direita. No celular, a caixa de compra vem logo depois da imagem.
+- **Tipografia com personalidade.** Bricolage Grotesque nos títulos e preços, Plus Jakarta Sans no texto. As duas são livres (SIL OFL), servidas pelo próprio app (sem depender de CDN) e pré-carregadas.
+- **Imagens leves.** Banners dos produtos em WebP de 1200 px (cerca de 80 KB cada, eram 370 KB em JPG), com `width`/`height` para a página não "pular" e `loading="lazy"` fora da primeira dobra.
+- **JavaScript mínimo, só onde ajuda.** Quatro arquivos pequenos em `src/public/js/`, sem biblioteca:
   - `checkout-form.js` desabilita o botão e mostra "Processando..." no envio;
   - `copy-pix.js` copia o código Pix, com feedback e alternativa quando o navegador não permite copiar;
-  - `payment-status.js` faz o polling e recarrega a página quando o status muda.
-    Sem JavaScript, a página continua funcionando: só não se atualiza sozinha.
+  - `payment-status.js` faz o polling e recarrega a página quando o status muda;
+  - `carousel.js` acrescenta as setas e a troca automática ao carrossel (pausa com mouse ou foco e respeita "reduzir movimento").
+    Sem JavaScript, tudo continua funcionando: o carrossel rola com o dedo e a página de status só não se atualiza sozinha.
 - **Post/Redirect/Get.** Depois do `POST` de compra o navegador é redirecionado (303) para a página de status, então recarregar a página não reenvia o formulário.
 - **Acessibilidade.** Status com texto e cor, `label` em todos os campos, erros ligados ao campo (`aria-describedby`, `aria-invalid`), feedback anunciado por `aria-live`, foco visível, link "pular para o conteúdo" e área de toque de 44 px.
 - **Responsivo.** Mobile first, com um breakpoint em 768 px.
@@ -269,18 +300,20 @@ Para reinstalar o Spec Kit numa máquina nova (requer `git` e `uv`): `npm run sp
 
 ## Andamento
 
-| Data       | Etapa              | O que foi feito                                                                                                                                                                                                                                                                            |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 27/11/2026 | Análise            | Leitura do enunciado, da vaga e da documentação do gateway. Escolha do gateway e da stack.                                                                                                                                                                                                 |
-| 27/11/2026 | Especificação      | `docs/SPEC.md` v2, constituição, entradas das features 001 a 003, referência do gateway e registro de decisões.                                                                                                                                                                            |
-| 27/11/2026 | Ferramentas        | Instalação do `uv` e do Spec Kit v1.4.5 (Codex como integração padrão, Claude Code em paralelo, extensão git) e aplicação da constituição.                                                                                                                                                 |
-| 27/11/2026 | Identidade visual  | Logo e ícone em SVG (`src/public/img/`), com versão para fundo escuro.                                                                                                                                                                                                                     |
-| 27/11/2026 | Repositório        | Repositório privado criado no GitHub com o primeiro commit.                                                                                                                                                                                                                                |
-| 27/11/2026 | Fase 1, base       | Feature 001 especificada no Spec Kit (spec, plano, pesquisa, modelo de dados, contratos, tarefas). TypeScript + Express 5, configuração validada com Zod, logs com pino, tratamento de erros único, `/health`, Prisma 7 com migration e seed, Docker multi-stage, Compose, CI e 19 testes. |
-| 27/11/2026 | Fase 0, gateway    | Token de staging e script `npm run gateway:samples`, que grava as respostas reais em `docs/gateway/samples.md`. Descoberta: ao contrário dos exemplos da documentação, o `id` real muda a cada criação.                                                                                    |
-| 27/11/2026 | Fase 2, pagamentos | Adapter da Juntos Se Faz (timeout, retry com backoff, tradução de status e erros), máquina de estados, API de produtos e de pagamentos, testes de integração com banco real e gateway simulado, Postgres na CI e smoke test contra o staging. 160 testes.                                  |
-| 27/11/2026 | Fase 3, páginas    | Vitrine, detalhe e checkout em EJS, página de status com Pix copiável e atualização automática, página de erro HTML, rate limit da compra, CSS responsivo e acessível, prints. 194 testes. Feature 001 completa (56 de 56 tarefas).                                                        |
-| _próximo_  | Feature 002        | Contas de usuário, sessão, CSRF e "Minhas compras".                                                                                                                                                                                                                                        |
+| Data       | Etapa                | O que foi feito                                                                                                                                                                                                                                                                            |
+| ---------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 27/11/2026 | Análise              | Leitura do enunciado, da vaga e da documentação do gateway. Escolha do gateway e da stack.                                                                                                                                                                                                 |
+| 27/11/2026 | Especificação        | `docs/SPEC.md` v2, constituição, entradas das features 001 a 003, referência do gateway e registro de decisões.                                                                                                                                                                            |
+| 27/11/2026 | Ferramentas          | Instalação do `uv` e do Spec Kit v1.4.5 (Codex como integração padrão, Claude Code em paralelo, extensão git) e aplicação da constituição.                                                                                                                                                 |
+| 27/11/2026 | Identidade visual    | Logo e ícone em SVG (`src/public/img/`), com versão para fundo escuro.                                                                                                                                                                                                                     |
+| 27/11/2026 | Repositório          | Repositório privado criado no GitHub com o primeiro commit.                                                                                                                                                                                                                                |
+| 27/11/2026 | Fase 1, base         | Feature 001 especificada no Spec Kit (spec, plano, pesquisa, modelo de dados, contratos, tarefas). TypeScript + Express 5, configuração validada com Zod, logs com pino, tratamento de erros único, `/health`, Prisma 7 com migration e seed, Docker multi-stage, Compose, CI e 19 testes. |
+| 27/11/2026 | Fase 0, gateway      | Token de staging e script `npm run gateway:samples`, que grava as respostas reais em `docs/gateway/samples.md`. Descoberta: ao contrário dos exemplos da documentação, o `id` real muda a cada criação.                                                                                    |
+| 27/11/2026 | Fase 2, pagamentos   | Adapter da Juntos Se Faz (timeout, retry com backoff, tradução de status e erros), máquina de estados, API de produtos e de pagamentos, testes de integração com banco real e gateway simulado, Postgres na CI e smoke test contra o staging. 160 testes.                                  |
+| 27/11/2026 | Fase 3, páginas      | Vitrine, detalhe e checkout em EJS, página de status com Pix copiável e atualização automática, página de erro HTML, rate limit da compra, CSS responsivo e acessível, prints. 194 testes. Feature 001 completa (56 de 56 tarefas).                                                        |
+| 27/11/2026 | Validação do gateway | `npm run gateway:smoke`: 33 testes reais no staging (todos passaram), investigação de idempotência, persistência, filtro por `reference`, transições contraditórias e webhooks; relatório em `docs/gateway/TEST_REPORT.md`; teste de falha de conexão no adapter.                          |
+| 27/11/2026 | Melhoria da vitrine  | Layout inspirado em marketplaces, imagens dos produtos (campo `imageUrl` + migration), busca, carrossel, fontes próprias, linha do tempo no status, prints de desktop e celular. 201 testes.                                                                                               |
+| _próximo_  | Feature 002          | Contas de usuário, sessão, CSRF e "Minhas compras".                                                                                                                                                                                                                                        |
 
 ## Uso de inteligência artificial
 
@@ -295,6 +328,8 @@ O desafio permite IA e pede que o uso seja explicado aqui. Registro detalhado po
 - **Ferramentas:** instalação do `uv` e do Spec Kit e conferência da configuração gerada.
 - **Identidade visual:** o Claude Code redesenhou em SVG a imagem do logo que eu forneci (ícone e versão para fundo escuro). _(Se a imagem original também foi feita com IA, informar aqui qual ferramenta.)_
 - **Fase 0 (gateway):** o Claude Code escreveu `scripts/gateway-samples.ts`, que chama o staging com o meu token (lido do `.env`, nunca impresso) e grava as respostas reais. Eu criei a conta e gerei o token.
+- **Validação do gateway:** o Claude Code escreveu `scripts/gateway-smoke.ts` e rodou as requisições reais (com o meu token, lido do `.env` e nunca impresso). A análise do `TEST_REPORT.md` foi escrita a partir dos resultados.
+- **Melhoria da vitrine:** eu forneci as imagens dos produtos e pedi o layout inspirado no Mercado Livre. O Claude Code converteu as imagens para WebP, criou o campo `imageUrl` (migration), a busca (com testes antes), os novos templates, o CSS e o carrossel, e conferiu no navegador em desktop e celular.
 - **Fase 3 (páginas):** testes das páginas escritos primeiro e vistos falhando; depois templates EJS, CSS, os três scripts do navegador, a página de erro HTML no `errorHandler` e o rate limit, feitos pelo Claude Code. Conferi no navegador (desktop e celular) a compra completa com o gateway real, o botão copiar, a atualização automática e o clique duplo.
 - **Fase 2 (pagamentos):** testes escritos primeiro e vistos falhando; depois adapter do gateway, máquina de estados, módulos de produtos e pagamentos, testes de integração e CI com Postgres, feitos pelo Claude Code seguindo `tasks.md`.
 - **Fase 1 (base):** geração da spec, do plano e das tarefas da feature 001 com o Spec Kit; código da base (config, logger, erros, `/health`, Prisma, Docker, CI) e testes, feitos pelo Claude Code seguindo `tasks.md`.

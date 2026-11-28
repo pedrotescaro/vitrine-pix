@@ -60,7 +60,7 @@ let productCounter = 0;
 
 /** Cria um produto no banco de teste. */
 export function createProduct(
-  overrides: { active?: boolean; priceCents?: number; title?: string } = {},
+  overrides: { active?: boolean; priceCents?: number; title?: string; imageUrl?: string } = {},
 ) {
   productCounter += 1;
   return prisma.product.create({
@@ -70,6 +70,7 @@ export function createProduct(
       description: "Descrição de teste",
       priceCents: overrides.priceCents ?? 3990,
       active: overrides.active ?? true,
+      imageUrl: overrides.imageUrl ?? null,
     },
   });
 }

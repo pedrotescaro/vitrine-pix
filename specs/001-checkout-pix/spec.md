@@ -128,6 +128,8 @@ Quem avalia consegue criar e consultar pagamentos por uma API e subir a aplicaç
 - **FR-020**: O sistema MUST oferecer uma verificação de saúde que informe se a aplicação e o banco estão funcionando.
 - **FR-021**: A aplicação, o banco e os produtos de exemplo MUST subir com um único comando documentado.
 - **FR-022**: O sistema MUST validar a configuração na inicialização e recusar subir se faltar algo obrigatório, dizendo o que falta.
+- **FR-023** (melhoria, 27/11): A vitrine e a API MUST permitir buscar produtos por título ou descrição, sem diferenciar maiúsculas, com termo de até 80 caracteres.
+- **FR-024** (melhoria, 27/11): Cada produto PODE ter uma imagem de capa; sem imagem, as páginas mostram um placeholder. Imagens têm texto alternativo com o título do produto.
 
 ### Key Entities
 

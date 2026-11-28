@@ -12,6 +12,8 @@ export interface ProductDto {
   title: string;
   description: string;
   priceCents: number;
+  /** Caminho da imagem de capa, ou null (as páginas mostram um placeholder). */
+  imageUrl: string | null;
 }
 
 export function toProductDto(product: Product): ProductDto {
@@ -21,14 +23,17 @@ export function toProductDto(product: Product): ProductDto {
     title: product.title,
     description: product.description,
     priceCents: product.priceCents,
+    imageUrl: product.imageUrl,
   };
 }
 
 export class ProductService {
   constructor(private readonly products: ProductRepository) {}
 
-  async listActive(): Promise<ProductDto[]> {
-    return (await this.products.listActive()).map(toProductDto);
+  /** Vitrine e API. `search` vazio ou só com espaços lista tudo. */
+  async listActive(search?: string): Promise<ProductDto[]> {
+    const term = search?.trim();
+    return (await this.products.listActive(term || undefined)).map(toProductDto);
   }
 
   /** Para a página de detalhe (Fase 3). 404 se não existir ou estiver inativo. */

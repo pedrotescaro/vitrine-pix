@@ -1,11 +1,13 @@
 <%#
-  Abertura de todas as páginas: <head>, cabeçalho com o logo e início do <main>.
-  Recebe `pageTitle`. Fechado por partials/foot.ejs.
+  Abertura de todas as páginas: head, barra superior com logo e busca, e início do main.
+  Recebe `pageTitle` e, opcionalmente, `search` (termo da busca, para manter no campo).
+  Fechado por partials/foot.ejs.
   Regra dos templates: dados sempre com a tag de saída escapada (sinal de igual), que
-  troca < e > por entidades e evita XSS. A tag sem escape (sinal de menos) só é usada
-  para incluir partials. (Não dá para escrever as tags aqui: o fechamento delas
+  troca menor e maior por entidades e evita XSS. A tag sem escape (sinal de menos) só é
+  usada para incluir partials. (Não dá para escrever as tags aqui: o fechamento delas
   encerraria este comentário.)
 %>
+<% const currentSearch = typeof search !== "undefined" ? search : ""; %>
 <!doctype html>
 <html lang="pt-BR">
   <head>
@@ -13,19 +15,52 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title><%= pageTitle %> · Vitrine Pix</title>
     <meta name="description" content="Loja de produtos digitais com pagamento via Pix." />
+    <meta name="theme-color" content="#13285a" />
     <link rel="icon" href="/img/icon.svg" type="image/svg+xml" />
+    <%# Pré-carrega as fontes: o texto já aparece na fonte certa, sem trocar depois. %>
+    <link rel="preload" href="/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/css/app.css?v=<%= assetVersion %>" />
   </head>
   <body>
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
-    <header class="site-header">
-      <div class="container site-header__inner">
-        <a class="site-header__brand" href="/" aria-label="Vitrine Pix, página inicial">
-          <img src="/img/logo.svg" alt="Vitrine Pix" width="180" height="51" />
+    <header class="topbar">
+      <div class="container topbar__inner">
+        <a class="topbar__brand" href="/" aria-label="Vitrine Pix, página inicial">
+          <img src="/img/logo-dark.svg" alt="Vitrine Pix" width="164" height="47" />
         </a>
-        <nav aria-label="Principal">
-          <a href="/">Produtos</a>
-        </nav>
+
+        <form class="search" action="/" method="get" role="search">
+          <label class="visually-hidden" for="busca">Buscar produtos</label>
+          <input
+            id="busca"
+            class="search__input"
+            type="search"
+            name="q"
+            maxlength="80"
+            placeholder="Buscar e-books, cursos, templates..."
+            value="<%= currentSearch %>"
+            autocomplete="off"
+          />
+          <button class="search__button" type="submit" aria-label="Buscar">
+            <%- include("icon", { name: "search" }) %>
+          </button>
+        </form>
+
+        <p class="topbar__pix">
+          <%- include("icon", { name: "pix" }) %>
+          <span>Pague com <strong>Pix</strong></span>
+        </p>
       </div>
+
+      <nav class="categories" aria-label="Categorias">
+        <div class="container categories__inner">
+          <a href="/">Todos</a>
+          <a href="/?q=e-book">E-books</a>
+          <a href="/?q=curso">Cursos</a>
+          <a href="/?q=template">Templates</a>
+          <a href="/?q=planilha">Planilhas</a>
+        </div>
+      </nav>
     </header>
     <main id="conteudo" class="container" tabindex="-1">

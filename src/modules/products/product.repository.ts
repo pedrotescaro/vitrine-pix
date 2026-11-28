@@ -10,8 +10,24 @@ export type { Product };
 export class ProductRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  listActive(): Promise<Product[]> {
-    return this.prisma.product.findMany({ where: { active: true }, orderBy: { title: "asc" } });
+  /**
+   * Produtos ativos, ordenados por título. Com `search`, filtra por título ou descrição
+   * sem diferenciar maiúsculas (ILIKE no PostgreSQL). O Prisma parametriza o termo:
+   * não há risco de SQL injection.
+   */
+  listActive(search?: string): Promise<Product[]> {
+    return this.prisma.product.findMany({
+      where: {
+        active: true,
+        ...(search && {
+          OR: [
+            { title: { contains: search, mode: "insensitive" } },
+            { description: { contains: search, mode: "insensitive" } },
+          ],
+        }),
+      },
+      orderBy: { title: "asc" },
+    });
   }
 
   findActiveById(id: string): Promise<Product | null> {

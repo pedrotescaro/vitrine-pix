@@ -7,7 +7,12 @@
 | POST   | `/produtos/:slug/comprar` | valida; se houver erro, re-renderiza o formulário com os valores digitados e as mensagens ao lado de cada campo (422). Se der certo, redireciona (303) para `/pagamentos/:id`. Falha do gateway: re-renderiza com um aviso geral e um link para o pagamento que falhou |
 | GET    | `/pagamentos/:id`         | status: produto, valor, código Pix com botão "Copiar código Pix", status em texto e cor; polling a cada 5 s em `GET /api/v1/payments/:id`, parando em status final ou após 10 min                                                                                      |
 
-Comportamentos implementados (Fase 3):
+Comportamentos implementados (Fase 3 e melhoria da vitrine):
+
+- `GET /?q=` busca por título ou descrição; o termo continua no campo de busca e o título mostra "N resultados para ...".
+- Sem busca, a vitrine mostra carrossel de destaques (produtos com imagem) e a faixa de benefícios.
+- A página de produto usa imagem + caixa de compra; no celular a caixa vem logo após a imagem.
+- A página de status mostra a miniatura do produto e uma linha do tempo (pedido criado → pagamento via Pix → resultado).
 
 - O formulário só envia nome e e-mail. O produto vem do slug da URL e o preço do banco.
 - Falha de validação: 422. Falha do gateway: status do erro (502, 503, 504) com aviso geral e link para o pagamento que falhou.

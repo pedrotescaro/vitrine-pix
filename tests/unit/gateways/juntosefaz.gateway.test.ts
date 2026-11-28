@@ -246,6 +246,21 @@ describe("JuntosSeFazGateway.createPayment", () => {
     expect(calls).toBe(1);
   });
 
+  it("falha de conexão (DNS, conexão recusada) → unavailable (502), sem retry", async () => {
+    let calls = 0;
+    // fetch falso que falha antes de qualquer resposta HTTP, como o Node faz sem rede.
+    const offlineFetch: typeof fetch = () => {
+      calls += 1;
+      return Promise.reject(new TypeError("fetch failed"));
+    };
+
+    const { gateway } = buildGateway({ fetch: offlineFetch });
+    const error = await captureError(gateway.createPayment(input));
+
+    expect(error).toMatchObject({ kind: "unavailable", status: 502, code: "gateway_unavailable" });
+    expect(calls).toBe(1);
+  });
+
   it("nunca expõe o token em erro ou log", async () => {
     nock(ORIGIN).post("/api/v1/payments").reply(401, { error: "invalid_token" });
 

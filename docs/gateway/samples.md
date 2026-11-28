@@ -3,6 +3,8 @@
 Coletadas em 2026-11-27T23:36:40.073Z com `npm run gateway:samples` (scripts/gateway-samples.ts).
 O token foi substituído por `[REDACTED]`. Nenhum dado real de pagamento: o staging é simulado.
 
+> Respostas de **todas** as rotas validadas (`/health`, `/balance`, as 8 ações, `/pix`, `/webhooks` e os testes de erro) estão no [TEST_REPORT.md](TEST_REPORT.md), seção "Respostas sanitizadas", geradas por `npm run gateway:smoke`.
+
 ## Conclusões automáticas
 
 | Pergunta                                 | Resposta                                                        |
