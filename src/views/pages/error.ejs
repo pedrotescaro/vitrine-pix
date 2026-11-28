@@ -1,6 +1,7 @@
 <%#
   Página de erro, renderizada pelo errorHandler quando um navegador pede HTML.
-  Recebe `pageTitle`, `status` (código HTTP) e `message` (texto amigável, nunca detalhes internos).
+  Recebe `pageTitle`, `status` (código HTTP), `message` (texto amigável, nunca detalhes internos)
+  e `backUrl` (volta ao pagamento quando o erro veio de uma ação dele; senão null).
 %>
 <%- include("../partials/head") %>
 
@@ -8,7 +9,12 @@
   <p class="error-page__code"><%= status %></p>
   <h1><%= pageTitle %></h1>
   <p><%= message %></p>
-  <a class="button button--primary" href="/">Ir para a página inicial</a>
+  <% if (typeof backUrl === "string" && backUrl) { %>
+    <a class="button button--primary" href="<%= backUrl %>">Voltar ao pagamento</a>
+    <a class="button button--secondary" href="/">Ir para a página inicial</a>
+  <% } else { %>
+    <a class="button button--primary" href="/">Ir para a página inicial</a>
+  <% } %>
 </section>
 
 <%- include("../partials/foot") %>

@@ -13,18 +13,22 @@ import { AppError } from "../../errors/app-error.js";
 import { authenticatedUser } from "../../middlewares/auth.js";
 import { loginPath, safeReturnPath } from "../auth/return-path.js";
 import {
+  cancelPaymentSchema,
   createPaymentSchema,
   paymentIdParamsSchema,
   paymentListQuerySchema,
+  simulatePaymentSchema,
 } from "../payments/payment.schemas.js";
 import type { PaymentService } from "../payments/payment.service.js";
 import { productSearchQuerySchema, productSlugParamsSchema } from "../products/product.schemas.js";
 import type { ProductDto, ProductService } from "../products/product.service.js";
-import { failureMessage, statusView } from "./view-helpers.js";
+import { failureMessage, paymentNotice, statusView } from "./view-helpers.js";
 
 export interface PagesDependencies {
   products: ProductService;
   payments: PaymentService;
+  /** Mostra o bloco "Modo demonstração" (ENABLE_SIMULATOR). */
+  enableSimulator: boolean;
 }
 
 /** O que o comprador digitou, devolvido ao formulário quando há erro (spec FR-015). */
@@ -70,6 +74,20 @@ async function findProduct(products: ProductService, params: unknown): Promise<P
   return products.getActiveBySlug(parsed.data.slug);
 }
 
+/** Id malformado não pode existir: para o comprador, é o mesmo que não encontrado. */
+function paymentIdOf(params: unknown): string {
+  const parsed = paymentIdParamsSchema.safeParse(params);
+  if (!parsed.success) {
+    throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
+  }
+  return parsed.data.id;
+}
+
+/** Volta ao detalhe com um aviso da lista fechada (view-helpers.ts). */
+function backToPayment(id: string, notice: string): string {
+  return `/pagamentos/${id}?aviso=${notice}`;
+}
+
 /** O `paymentId` que o PaymentService anexa aos erros de gateway (details: [{ paymentId }]). */
 function failedPaymentId(error: AppError): string | undefined {
   const detail: unknown = error.details[0];
@@ -79,7 +97,7 @@ function failedPaymentId(error: AppError): string | undefined {
   return undefined;
 }
 
-export function createPagesController({ products, payments }: PagesDependencies) {
+export function createPagesController({ products, payments, enableSimulator }: PagesDependencies) {
   /** GET /?q= — vitrine, com busca opcional. Busca inválida (> 80 caracteres) vira 400. */
   const home: RequestHandler = async (req, res) => {
     const search = productSearchQuerySchema.parse(req.query).q ?? "";
@@ -162,14 +180,11 @@ export function createPagesController({ products, payments }: PagesDependencies)
     }
   };
 
-  /** GET /pagamentos/:id — status com Pix copiável e atualização automática. */
+  /** GET /pagamentos/:id — status, Pix copiável, ações e linha do tempo. */
   const showPayment: RequestHandler = async (req, res) => {
-    const parsed = paymentIdParamsSchema.safeParse(req.params);
-    if (!parsed.success) {
-      // Id malformado não pode existir: para o comprador, é o mesmo que não encontrado.
-      throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
-    }
-    const payment = await payments.getPayment(parsed.data.id, authenticatedUser(res).id);
+    const id = paymentIdOf(req.params);
+    const { payment, actions } = await payments.getPaymentPage(id, authenticatedUser(res).id);
+    const query = req.query as Record<string, unknown>;
 
     res.render("pages/payment-status", {
       pageTitle: `Pagamento: ${payment.product.title}`,
@@ -177,7 +192,25 @@ export function createPagesController({ products, payments }: PagesDependencies)
       status: statusView(payment.status),
       failure: payment.status === "FAILED" ? failureMessage(payment.failureReason) : null,
       loginUrl: loginPath(safeReturnPath(req.originalUrl)),
+      notice: paymentNotice(query.aviso),
+      actions: { ...actions, canSimulate: enableSimulator && actions.canSimulate },
     });
+  };
+
+  /** POST /pagamentos/:id/atualizar — reconcilia com o gateway e volta ao detalhe. */
+  const refreshPayment: RequestHandler = async (req, res) => {
+    const id = paymentIdOf(req.params);
+    const { changed } = await payments.refreshPayment(id, authenticatedUser(res).id);
+    res.redirect(303, backToPayment(id, changed ? "status-atualizado" : "status-confirmado"));
+  };
+
+  /** POST /pagamentos/:id/cancelar — cancela o pendente e volta ao detalhe. */
+  const cancelPayment: RequestHandler = async (req, res) => {
+    const id = paymentIdOf(req.params);
+    // O formulário não tem campo de motivo; `_csrf` e extras são descartados pelo schema.
+    const { reason } = cancelPaymentSchema.parse({});
+    await payments.cancelPayment(id, authenticatedUser(res).id, reason);
+    res.redirect(303, backToPayment(id, "pagamento-cancelado"));
   };
 
   /** GET /minhas-compras — histórico paginado da conta autenticada. */
@@ -190,5 +223,22 @@ export function createPagesController({ products, payments }: PagesDependencies)
     });
   };
 
-  return { home, purchaseHistory, showProduct, purchase, showPayment };
+  /** POST /pagamentos/:id/simular — só existe no modo demonstração. */
+  const simulatePayment: RequestHandler = async (req, res) => {
+    const id = paymentIdOf(req.params);
+    const { status } = simulatePaymentSchema.parse(req.body);
+    await payments.simulatePayment(id, authenticatedUser(res).id, status);
+    res.redirect(303, backToPayment(id, "simulacao-aplicada"));
+  };
+
+  return {
+    cancelPayment,
+    home,
+    purchase,
+    purchaseHistory,
+    refreshPayment,
+    showPayment,
+    showProduct,
+    simulatePayment,
+  };
 }

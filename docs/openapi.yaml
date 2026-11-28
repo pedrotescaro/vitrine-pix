@@ -1,0 +1,992 @@
+openapi: 3.1.0
+info:
+  title: Vitrine Pix · API
+  version: 0.3.0
+  summary: Loja de produtos digitais com checkout Pix integrado ao gateway Juntos Se Faz (staging).
+  description: |
+    Referência de todas as rotas atuais da Vitrine Pix: API JSON (`/api/v1`), páginas HTML,
+    webhook do gateway e rotas de infraestrutura.
+
+    **Exemplos fictícios.** Nenhum valor desta página é uma credencial real. Identificadores,
+    e-mails e assinaturas existem só para ilustrar o formato.
+
+    **Sem execução de ações financeiras.** O botão "Try it out" fica disponível apenas para
+    consultas (GET). Compra, cancelamento, simulação e webhook são só documentados aqui.
+
+    **Erros.** Toda resposta de erro da API usa o mesmo formato
+    `{ "error": { "code", "message", "details" } }`. Pagamento inexistente, legado (sem dono)
+    ou de outra conta recebe o mesmo 404 `payment_not_found`, sem revelar se ele existe.
+
+    **Valores** sempre em centavos (inteiro). `3990` = R$ 39,90.
+servers:
+  - url: /
+    description: Mesmo servidor que serve esta documentação
+tags:
+  - name: Contas
+    description: Cadastro, login e sessão por cookie.
+  - name: Produtos
+  - name: Pagamentos
+    description: Compra, consulta, histórico e ações do comprador sobre o próprio pagamento.
+  - name: Modo demonstração
+    description: Existe somente com `ENABLE_SIMULATOR=true`. Com a flag desligada, a rota responde 404.
+  - name: Webhook
+    description: Notificações do gateway, autenticadas por assinatura HMAC.
+  - name: Páginas
+    description: Rotas HTML renderizadas no servidor (EJS). Formulários exigem o campo `_csrf`.
+  - name: Infraestrutura
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: vp.sid
+      description: |
+        Cookie de sessão `HttpOnly` e `SameSite=Lax`, criado por `POST /api/v1/auth/login` ou
+        `POST /api/v1/auth/register`. Requisições POST da API também exigem
+        `Content-Type: application/json`.
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: x-signature
+      description: |
+        HMAC SHA-256 em hexadecimal (64 caracteres) dos bytes brutos do corpo, calculado com o
+        segredo compartilhado `WEBHOOK_SECRET`. O segredo nunca aparece em respostas, logs ou
+        nesta documentação. Contrato próprio do projeto: o gateway não documenta assinatura
+        (ver docs/DECISIONS.md).
+
+  parameters:
+    PaymentId:
+      name: id
+      in: path
+      required: true
+      description: UUID do pagamento (o mesmo enviado ao gateway como `reference`).
+      schema: { type: string, format: uuid }
+      example: 8ebd9bc0-ab20-4dc1-a5bb-4e64659eaccf
+    ProductSlug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9-]+$", maxLength: 80 }
+      example: ebook-node-do-zero
+    Page:
+      name: page
+      in: query
+      description: Página do histórico (10 itens por página). Padrão 1.
+      schema: { type: integer, minimum: 1, default: 1 }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: { type: string, description: Código estável em snake_case. }
+            message: { type: string, description: Mensagem em português, segura para exibir. }
+            details: { type: array, items: {} }
+      example:
+        error:
+          code: payment_not_found
+          message: Pagamento não encontrado.
+          details: []
+    ValidationError:
+      allOf:
+        - $ref: "#/components/schemas/Error"
+      example:
+        error:
+          code: validation_error
+          message: Dados inválidos.
+          details:
+            - field: customerEmail
+              message: E-mail inválido.
+    PaymentStatus:
+      type: string
+      enum: [PENDING, APPROVED, DECLINED, FAILED, CANCELLED, EXPIRED, REFUNDED]
+      description: |
+        Transições permitidas: `PENDING → APPROVED | DECLINED | FAILED | CANCELLED | EXPIRED`
+        e `APPROVED → REFUNDED`. Os demais são finais.
+    PaymentEventSource:
+      type: string
+      enum: [API, WEBHOOK, POLL, MANUAL, SIMULATOR]
+      description: |
+        Origem da mudança: `API` (criação), `WEBHOOK` (notificação), `POLL` (atualizar status),
+        `MANUAL` (cancelamento) e `SIMULATOR` (modo demonstração).
+    User:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+      example:
+        id: 4b7f6c0e-1d3a-4a4b-9c8d-2e1f0a9b8c7d
+        name: Pessoa Exemplo
+        email: pessoa@example.test
+    Product:
+      type: object
+      required: [id, slug, title, description, priceCents, imageUrl]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        description: { type: string }
+        priceCents: { type: integer, minimum: 1 }
+        imageUrl: { type: [string, "null"] }
+      example:
+        id: 0d6a3c1e-2b4f-4e8a-9c7d-1f2e3d4c5b6a
+        slug: ebook-node-do-zero
+        title: E-book Node.js do Zero
+        description: Guia prático para começar com Node.js.
+        priceCents: 3990
+        imageUrl: /img/products/ebook-node-do-zero.webp
+    PaymentEvent:
+      type: object
+      required: [fromStatus, toStatus, source, createdAt]
+      properties:
+        fromStatus:
+          oneOf: [{ $ref: "#/components/schemas/PaymentStatus" }, { type: "null" }]
+          description: Nulo no evento de criação.
+        toStatus: { $ref: "#/components/schemas/PaymentStatus" }
+        source: { $ref: "#/components/schemas/PaymentEventSource" }
+        createdAt: { type: string, format: date-time }
+    Payment:
+      type: object
+      description: Pagamento público. Não inclui e-mail do comprador nem dados internos do gateway.
+      required:
+        [
+          id,
+          status,
+          amountCents,
+          currency,
+          method,
+          pixCode,
+          failureReason,
+          product,
+          isSettled,
+          createdAt,
+          updatedAt,
+          events,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/PaymentStatus" }
+        amountCents: { type: integer }
+        currency: { type: string, example: BRL }
+        method: { type: string, example: pix }
+        pixCode: { type: [string, "null"], description: Código Pix simulado (não pagável). }
+        failureReason: { type: [string, "null"] }
+        product:
+          type: object
+          properties:
+            slug: { type: string }
+            title: { type: string }
+            imageUrl: { type: [string, "null"] }
+        isSettled: { type: boolean, description: true quando o status é diferente de PENDING. }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentEvent" }
+      example:
+        id: 8ebd9bc0-ab20-4dc1-a5bb-4e64659eaccf
+        status: PENDING
+        amountCents: 3990
+        currency: BRL
+        method: pix
+        pixCode: SIMULATED_PIX_NOT_PAYABLE_payments_0000000000000000
+        failureReason: null
+        product: { slug: ebook-node-do-zero, title: E-book Node.js do Zero, imageUrl: null }
+        isSettled: false
+        createdAt: "2026-11-28T12:00:00.000Z"
+        updatedAt: "2026-11-28T12:00:00.000Z"
+        events:
+          - {
+              fromStatus: null,
+              toStatus: PENDING,
+              source: API,
+              createdAt: "2026-11-28T12:00:00.000Z",
+            }
+    PaymentHistory:
+      type: object
+      required: [data, page, pageSize, total, totalPages]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              status: { $ref: "#/components/schemas/PaymentStatus" }
+              amountCents: { type: integer }
+              currency: { type: string }
+              createdAt: { type: string, format: date-time }
+              product:
+                type: object
+                properties:
+                  slug: { type: string }
+                  title: { type: string }
+                  imageUrl: { type: [string, "null"] }
+        page: { type: integer }
+        pageSize: { type: integer, example: 10 }
+        total: { type: integer }
+        totalPages: { type: integer }
+    WebhookResult:
+      type: object
+      required: [received, status]
+      properties:
+        received: { type: boolean, const: true }
+        status:
+          type: string
+          enum: [processed, ignored_duplicate, ignored_invalid_transition, rejected]
+
+  responses:
+    BadRequest:
+      description: Dados inválidos (Zod) ou JSON malformado.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error:
+              {
+                code: validation_error,
+                message: Dados inválidos.,
+                details: [{ field: id, message: Identificador de pagamento inválido. }],
+              }
+    Unauthenticated:
+      description: Sem sessão válida.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { code: unauthenticated, message: Entre para continuar., details: [] } }
+    PaymentNotFound:
+      description: Pagamento inexistente, legado ou de outra conta (mesma resposta nos três casos).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            { error: { code: payment_not_found, message: Pagamento não encontrado., details: [] } }
+    Conflict:
+      description: Transição de status não permitida ou pagamento sem cobrança no gateway.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            transicao:
+              value:
+                {
+                  error:
+                    {
+                      code: invalid_status_transition,
+                      message: Não é possível mudar o pagamento de APPROVED para CANCELLED.,
+                      details: [{ from: APPROVED, to: CANCELLED }],
+                    },
+                }
+            semCobranca:
+              value:
+                {
+                  error:
+                    {
+                      code: payment_not_synced,
+                      message: Este pagamento não tem cobrança no serviço de pagamento para consultar.,
+                      details: [],
+                    },
+                }
+    UnsupportedMediaType:
+      description: "POST sem `Content-Type: application/json`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            {
+              error:
+                {
+                  code: unsupported_media_type,
+                  message: Envie os dados em application/json.,
+                  details: [],
+                },
+            }
+    PayloadTooLarge:
+      description: Corpo acima de 32 KB.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            {
+              error:
+                {
+                  code: payload_too_large,
+                  message: O corpo da requisição é grande demais.,
+                  details: [],
+                },
+            }
+    RateLimited:
+      description: Muitas requisições em pouco tempo.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            {
+              error:
+                { code: rate_limited, message: Muitas tentativas em pouco tempo., details: [] },
+            }
+    GatewayError:
+      description: |
+        Falha do gateway, já traduzida: 502 `gateway_unavailable`, 503 `gateway_rate_limited`,
+        504 `gateway_timeout` ou 500 `internal_error` (resposta inesperada). Nenhum detalhe
+        interno do provedor é exposto. Em ações sobre pagamento existente, nada é alterado.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            {
+              error:
+                {
+                  code: gateway_unavailable,
+                  message: O serviço de pagamento está indisponível agora. Nada foi alterado; tente de novo em instantes.,
+                  details: [],
+                },
+            }
+    HtmlPage:
+      description: Página HTML.
+      content:
+        text/html:
+          schema: { type: string }
+    SeeOther:
+      description: Redireciona (Post/Redirect/Get) para a próxima página.
+      headers:
+        Location: { schema: { type: string } }
+    HtmlError:
+      description: Página de erro HTML (o mesmo código e mensagem do formato JSON).
+      content:
+        text/html:
+          schema: { type: string }
+
+  requestBodies:
+    CsrfForm:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            required: [_csrf]
+            properties:
+              _csrf:
+                { type: string, description: Token CSRF do formulário renderizado para a sessão. }
+
+paths:
+  /health:
+    get:
+      tags: [Infraestrutura]
+      summary: Saúde da aplicação e do banco
+      responses:
+        "200":
+          description: Aplicação e banco respondendo.
+          content:
+            application/json:
+              example: { status: ok, checks: { database: ok }, uptime: 12.3 }
+        "503":
+          description: Banco indisponível (sem detalhes da falha).
+          content:
+            application/json:
+              example: { status: error, checks: { database: down }, uptime: 12.3 }
+
+  /docs:
+    get:
+      tags: [Infraestrutura]
+      summary: Esta documentação navegável (Swagger UI local, sem CDN)
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+        "301": { description: Redireciona `/docs` para `/docs/`. }
+
+  /openapi.yaml:
+    get:
+      tags: [Infraestrutura]
+      summary: Documento OpenAPI fonte desta página
+      responses:
+        "200":
+          description: Este documento.
+          content:
+            application/yaml:
+              schema: { type: string }
+
+  /api/v1/auth/register:
+    post:
+      tags: [Contas]
+      summary: Cria uma conta e inicia a sessão
+      description: Limite de 5 cadastros por IP a cada 15 minutos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 100 }
+                email: { type: string, format: email, maxLength: 254 }
+                password:
+                  {
+                    type: string,
+                    minLength: 8,
+                    description: Pelo menos uma letra e um número; até 72 bytes.,
+                  }
+            example: { name: Pessoa Exemplo, email: pessoa@example.test, password: SenhaExemplo123 }
+      responses:
+        "201":
+          description: Conta criada. Define o cookie `vp.sid`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { user: { $ref: "#/components/schemas/User" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: E-mail já cadastrado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  error:
+                    {
+                      code: email_taken,
+                      message: Já existe uma conta com este e-mail.,
+                      details: [],
+                    },
+                }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/auth/login:
+    post:
+      tags: [Contas]
+      summary: Entra na conta
+      description: Cinco falhas por IP e e-mail a cada 15 minutos bloqueiam novas tentativas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+            example: { email: pessoa@example.test, password: SenhaExemplo123 }
+      responses:
+        "200":
+          description: Sessão iniciada. Define o cookie `vp.sid`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { user: { $ref: "#/components/schemas/User" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: E-mail ou senha inválidos (mesma resposta para os dois casos).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  error:
+                    { code: invalid_credentials, message: E-mail ou senha inválidos., details: [] },
+                }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Contas]
+      summary: Encerra a sessão
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+            example: {}
+      responses:
+        "204": { description: Sessão encerrada e cookie expirado. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+
+  /api/v1/auth/me:
+    get:
+      tags: [Contas]
+      summary: Conta da sessão atual
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: Conta autenticada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { user: { $ref: "#/components/schemas/User" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/products:
+    get:
+      tags: [Produtos]
+      summary: Lista os produtos ativos
+      parameters:
+        - name: q
+          in: query
+          description: Busca por título ou descrição (até 80 caracteres).
+          schema: { type: string, maxLength: 80 }
+      responses:
+        "200":
+          description: Produtos ativos.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Product" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/v1/payments:
+    post:
+      tags: [Pagamentos]
+      summary: Cria um pagamento Pix
+      description: |
+        O preço vem do banco, nunca do corpo. O pagamento é gravado como `PENDING` antes da
+        chamada ao gateway; se o gateway falhar, ele vira `FAILED` e o erro traz o `paymentId`.
+        Limite de 10 compras por minuto por IP, compartilhado com a página do produto.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, customerName, customerEmail]
+              properties:
+                productId: { type: string, format: uuid }
+                customerName: { type: string, minLength: 2, maxLength: 100 }
+                customerEmail: { type: string, format: email, maxLength: 254 }
+            example:
+              productId: 0d6a3c1e-2b4f-4e8a-9c7d-1f2e3d4c5b6a
+              customerName: Pessoa Exemplo
+              customerEmail: pessoa@example.test
+      responses:
+        "201":
+          description: Pagamento criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404":
+          description: Produto inexistente ou inativo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                { error: { code: product_not_found, message: Produto indisponível., details: [] } }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "502": { $ref: "#/components/responses/GatewayError" }
+    get:
+      tags: [Pagamentos]
+      summary: Histórico de compras da conta
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/Page" }]
+      responses:
+        "200":
+          description: Página do histórico, do mais recente para o mais antigo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentHistory" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/payments/{id}:
+    get:
+      tags: [Pagamentos]
+      summary: Detalhe de um pagamento da conta
+      description: Lê só o nosso banco (não chama o gateway). Usado pelo polling da página.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      responses:
+        "200":
+          description: Pagamento com a linha do tempo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/PaymentNotFound" }
+
+  /api/v1/payments/{id}/refresh:
+    post:
+      tags: [Pagamentos]
+      summary: Atualizar status (reconciliação com o gateway)
+      description: |
+        Consulta o gateway pelo id salvo e aplica o novo status somente se a transição for
+        permitida, com evento `POLL`. Mesmo status responde 200 sem evento novo.
+        Uma consulta por pagamento e conta a cada 10 segundos (compartilhado com a página).
+        O staging devolve dados demonstrativos, então normalmente o status se mantém.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+            example: {}
+      responses:
+        "200":
+          description: Pagamento após a consulta (mudando ou não).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/PaymentNotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "502": { $ref: "#/components/responses/GatewayError" }
+        "503": { $ref: "#/components/responses/GatewayError" }
+        "504": { $ref: "#/components/responses/GatewayError" }
+
+  /api/v1/payments/{id}/cancel:
+    post:
+      tags: [Pagamentos]
+      summary: Cancela um pagamento pendente
+      description: |
+        Valida `PENDING` antes de chamar o gateway (o staging aceitaria cancelar qualquer
+        estado). Sucesso grava evento `MANUAL`.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 200 }
+            example: { reason: Desisti da compra }
+      responses:
+        "200":
+          description: Pagamento cancelado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+              example:
+                id: 8ebd9bc0-ab20-4dc1-a5bb-4e64659eaccf
+                status: CANCELLED
+                isSettled: true
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/PaymentNotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "502": { $ref: "#/components/responses/GatewayError" }
+        "504": { $ref: "#/components/responses/GatewayError" }
+
+  /api/v1/dev/payments/{id}/simulate:
+    post:
+      tags: [Modo demonstração]
+      summary: Simula aprovação, recusa ou expiração
+      description: |
+        Só existe com `ENABLE_SIMULATOR=true`; com a flag desligada a rota não é registrada
+        (404 `not_found`). Aceita apenas pagamento `PENDING` do dono e grava evento
+        `SIMULATOR`. Nenhum dinheiro é movimentado.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [APPROVED, DECLINED, EXPIRED] }
+            example: { status: APPROVED }
+      responses:
+        "200":
+          description: Pagamento com o resultado simulado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/PaymentNotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "502": { $ref: "#/components/responses/GatewayError" }
+
+  /api/v1/webhooks/juntosefaz:
+    post:
+      tags: [Webhook]
+      summary: Recebe uma notificação de mudança de status
+      description: |
+        Não usa sessão nem CSRF. A assinatura é verificada sobre os bytes brutos antes de
+        qualquer leitura do corpo. Cada recebimento fica registrado em `webhook_deliveries`.
+
+        Idempotência: a chave é `eventId` ou, sem ele, `sha256:<hash do corpo>`. Só a
+        primeira entrega autêntica aplica a mudança; as repetições respondem
+        `ignored_duplicate`. Notificação autêntica sempre recebe 200 (mesmo ignorada), para
+        o provedor não reenviar algo que nunca vai ser aceito.
+      security: [{ webhookSignature: [] }]
+      parameters:
+        - name: x-signature
+          in: header
+          required: true
+          description: HMAC SHA-256 hexadecimal do corpo bruto.
+          schema: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
+          example: "0000000000000000000000000000000000000000000000000000000000000000"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference, status]
+              properties:
+                eventId: { type: string, minLength: 1, maxLength: 200 }
+                reference: { type: string, format: uuid, description: UUID local do pagamento. }
+                status:
+                  type: string
+                  enum: [pending, approved, declined, failed, cancelled, expired, refunded]
+            example:
+              eventId: evt_demo_001
+              reference: 8ebd9bc0-ab20-4dc1-a5bb-4e64659eaccf
+              status: approved
+      responses:
+        "200":
+          description: Notificação autêntica recebida. O resultado diz o que aconteceu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookResult" }
+              examples:
+                aplicada: { value: { received: true, status: processed } }
+                repetida: { value: { received: true, status: ignored_duplicate } }
+                impossivel: { value: { received: true, status: ignored_invalid_transition } }
+                desconhecida: { value: { received: true, status: rejected } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Assinatura ausente, malformada ou inválida (mesma resposta, sem detalhes).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                {
+                  error:
+                    {
+                      code: invalid_webhook_signature,
+                      message: Assinatura do webhook inválida.,
+                      details: [],
+                    },
+                }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+
+  /:
+    get:
+      tags: [Páginas]
+      summary: Vitrine com busca opcional
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 80 } }
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+        "400": { $ref: "#/components/responses/HtmlError" }
+
+  /cadastro:
+    get:
+      tags: [Páginas]
+      summary: Formulário de cadastro
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+    post:
+      tags: [Páginas]
+      summary: Envia o cadastro
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, name, email, password]
+              properties:
+                _csrf: { type: string }
+                name: { type: string }
+                email: { type: string }
+                password: { type: string }
+      responses:
+        "303": { $ref: "#/components/responses/SeeOther" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "409": { $ref: "#/components/responses/HtmlPage" }
+        "422": { $ref: "#/components/responses/HtmlPage" }
+        "429": { $ref: "#/components/responses/HtmlError" }
+
+  /entrar:
+    get:
+      tags: [Páginas]
+      summary: Formulário de login
+      parameters:
+        - {
+            name: next,
+            in: query,
+            description: Caminho interno para voltar depois do login.,
+            schema: { type: string },
+          }
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+    post:
+      tags: [Páginas]
+      summary: Envia o login
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, email, password]
+              properties:
+                _csrf: { type: string }
+                email: { type: string }
+                password: { type: string }
+                next: { type: string }
+      responses:
+        "303": { $ref: "#/components/responses/SeeOther" }
+        "401": { $ref: "#/components/responses/HtmlPage" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "422": { $ref: "#/components/responses/HtmlPage" }
+        "429": { $ref: "#/components/responses/HtmlError" }
+
+  /sair:
+    post:
+      tags: [Páginas]
+      summary: Sai da conta
+      security: [{ sessionCookie: [] }]
+      requestBody: { $ref: "#/components/requestBodies/CsrfForm" }
+      responses:
+        "303": { $ref: "#/components/responses/SeeOther" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+
+  /minhas-compras:
+    get:
+      tags: [Páginas]
+      summary: Histórico de compras
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/Page" }]
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+        "303": { description: Sem sessão, redireciona ao login. }
+
+  /produtos/{slug}:
+    get:
+      tags: [Páginas]
+      summary: Detalhe do produto com o formulário de compra
+      parameters: [{ $ref: "#/components/parameters/ProductSlug" }]
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+        "404": { $ref: "#/components/responses/HtmlError" }
+
+  /produtos/{slug}/comprar:
+    post:
+      tags: [Páginas]
+      summary: Compra o produto
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/ProductSlug" }]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, customerName, customerEmail]
+              properties:
+                _csrf: { type: string }
+                customerName: { type: string }
+                customerEmail: { type: string }
+      responses:
+        "303": { $ref: "#/components/responses/SeeOther" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "404": { $ref: "#/components/responses/HtmlError" }
+        "422": { $ref: "#/components/responses/HtmlPage" }
+        "429": { $ref: "#/components/responses/HtmlError" }
+        "502": { $ref: "#/components/responses/HtmlPage" }
+
+  /pagamentos/{id}:
+    get:
+      tags: [Páginas]
+      summary: Status do pagamento, ações e linha do tempo
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/PaymentId" }
+        - name: aviso
+          in: query
+          description: Código de aviso de uma lista fechada; outros valores são ignorados.
+          schema:
+            type: string
+            enum: [status-atualizado, status-confirmado, pagamento-cancelado, simulacao-aplicada]
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+        "303": { description: Sem sessão, redireciona ao login. }
+        "404": { $ref: "#/components/responses/HtmlError" }
+
+  /pagamentos/{id}/atualizar:
+    post:
+      tags: [Páginas]
+      summary: Atualizar status pela página
+      description: Mesmo serviço e mesmo limite de 10 segundos da API.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      requestBody: { $ref: "#/components/requestBodies/CsrfForm" }
+      responses:
+        "303": { $ref: "#/components/responses/SeeOther" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "404": { $ref: "#/components/responses/HtmlError" }
+        "409": { $ref: "#/components/responses/HtmlError" }
+        "429": { $ref: "#/components/responses/HtmlError" }
+        "502": { $ref: "#/components/responses/HtmlError" }
+
+  /pagamentos/{id}/cancelar:
+    post:
+      tags: [Páginas]
+      summary: Cancela pela página (após confirmação)
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      requestBody: { $ref: "#/components/requestBodies/CsrfForm" }
+      responses:
+        "303": { $ref: "#/components/responses/SeeOther" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "404": { $ref: "#/components/responses/HtmlError" }
+        "409": { $ref: "#/components/responses/HtmlError" }
+        "502": { $ref: "#/components/responses/HtmlError" }
+
+  /pagamentos/{id}/simular:
+    post:
+      tags: [Páginas, Modo demonstração]
+      summary: Simula um resultado pela página
+      description: Só existe com `ENABLE_SIMULATOR=true`.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, status]
+              properties:
+                _csrf: { type: string }
+                status: { type: string, enum: [APPROVED, DECLINED, EXPIRED] }
+      responses:
+        "303": { $ref: "#/components/responses/SeeOther" }
+        "400": { $ref: "#/components/responses/HtmlError" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "404": { $ref: "#/components/responses/HtmlError" }
+        "409": { $ref: "#/components/responses/HtmlError" }

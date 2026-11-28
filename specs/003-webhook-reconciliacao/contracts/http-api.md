@@ -37,13 +37,14 @@ Exige sessão e `application/json`. Corpo `{}`. Consulta o gateway usando o iden
 | Pagamento invisível              | 404         | `payment_not_found`         |
 | Segunda consulta em 10 segundos  | 429         | `rate_limited`              |
 | Transição informada é impossível | 409         | `invalid_status_transition` |
+| Pagamento sem id do gateway      | 409         | `payment_not_synced`        |
 | Provedor indisponível ou lento   | 502/503/504 | erro de gateway existente   |
 
 ## POST `/payments/:id/cancel`
 
 Exige sessão e `application/json`. Corpo `{ "reason": "texto opcional" }`, com razão de 1 a 200 caracteres quando presente. Valida `PENDING` antes de chamar o gateway. Sucesso retorna 200 com `PaymentDto` em `CANCELLED`.
 
-Erros: 400 em UUID/body; 401 sem sessão; 404 invisível; 409 se não estiver pendente; 415 sem JSON; erros de gateway preservam o mapeamento atual.
+Erros: 400 em UUID/body; 401 sem sessão; 404 invisível; 409 se não estiver pendente (`invalid_status_transition`) ou sem id do gateway (`payment_not_synced`); 415 sem JSON; erros de gateway preservam o mapeamento atual, com mensagem de que nada foi alterado. Se o status mudar entre a consulta e a gravação, a trava otimista responde 409.
 
 ## POST `/dev/payments/:id/simulate`
 

@@ -15,7 +15,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   await prisma.$executeRaw`
-    TRUNCATE TABLE "session", "users", "payment_events", "payments", "products" RESTART IDENTITY CASCADE
+    TRUNCATE TABLE "session", "users", "webhook_deliveries", "payment_events", "payments", "products" RESTART IDENTITY CASCADE
   `;
 });
 

@@ -46,10 +46,10 @@ Planejadas (marcadas conforme forem entregues):
 - [x] Validação real do gateway com relatório (`npm run gateway:smoke`, [docs/gateway/TEST_REPORT.md](docs/gateway/TEST_REPORT.md))
 - [x] Cadastro, login e logout com sessão segura no PostgreSQL
 - [x] "Minhas compras" paginado e linha do tempo de eventos de cada pagamento
-- [ ] Atualizar status (reconciliação com o gateway) e cancelamento de pagamento pendente
-- [ ] Webhook assinado (HMAC SHA-256) e idempotente
-- [ ] Modo demonstração: simular aprovação, recusa ou expiração
-- [ ] API REST documentada em `/docs` (OpenAPI)
+- [x] Atualizar status (reconciliação com o gateway) e cancelamento de pagamento pendente
+- [x] Webhook assinado (HMAC SHA-256) e idempotente, com auditoria de cada entrega
+- [x] Modo demonstração: simular aprovação, recusa ou expiração (`ENABLE_SIMULATOR`)
+- [x] API REST documentada em `/docs` (OpenAPI 3.1, Swagger UI servido localmente)
 
 ### Prints
 
@@ -116,18 +116,19 @@ npm run dev               # recarrega a cada alteração
 
 ### Scripts
 
-| Script                                           | O que faz                                                                                                                      |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run dev`                                    | servidor em modo desenvolvimento (tsx watch, logs coloridos)                                                                   |
-| `npm run build` / `npm start`                    | compila para `dist/` e roda a versão compilada                                                                                 |
-| `npm test`                                       | testes unitários + integração (precisa do banco: `docker compose up -d db`)                                                    |
-| `npm run test:unit` / `npm run test:integration` | só um dos grupos                                                                                                               |
-| `npm run test:smoke`                             | chama o staging real (só com `JUNTOSEFAZ_TOKEN`; fora da CI)                                                                   |
-| `npm run gateway:samples`                        | grava respostas reais do gateway em `docs/gateway/samples.md`                                                                  |
-| `npm run gateway:smoke`                          | valida o gateway com ~40 requisições reais e atualiza `docs/gateway/TEST_REPORT.md` (sai com 1 se um teste obrigatório falhar) |
-| `npm run lint` / `npm run format`                | ESLint / Prettier                                                                                                              |
-| `npm run typecheck`                              | checagem de tipos do TypeScript                                                                                                |
-| `npm run db:migrate` / `npm run db:seed`         | migrations do Prisma / produtos de exemplo                                                                                     |
+| Script                                            | O que faz                                                                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`                                     | servidor em modo desenvolvimento (tsx watch, logs coloridos)                                                                   |
+| `npm run build` / `npm start`                     | compila para `dist/` e roda a versão compilada                                                                                 |
+| `npm test`                                        | testes unitários + integração (precisa do banco: `docker compose up -d db`)                                                    |
+| `npm run test:unit` / `npm run test:integration`  | só um dos grupos                                                                                                               |
+| `npm run test:smoke`                              | chama o staging real (só com `JUNTOSEFAZ_TOKEN`; fora da CI)                                                                   |
+| `npm run gateway:samples`                         | grava respostas reais do gateway em `docs/gateway/samples.md`                                                                  |
+| `npm run gateway:smoke`                           | valida o gateway com ~40 requisições reais e atualiza `docs/gateway/TEST_REPORT.md` (sai com 1 se um teste obrigatório falhar) |
+| `npm run lint` / `npm run format`                 | ESLint / Prettier                                                                                                              |
+| `npm run typecheck`                               | checagem de tipos do TypeScript                                                                                                |
+| `npm run db:migrate` / `npm run db:seed`          | migrations do Prisma / produtos de exemplo                                                                                     |
+| `npm run webhook:send -- <id> <status> [eventId]` | assina e envia um webhook para a aplicação local (só `localhost`; nunca imprime o segredo)                                     |
 
 ## Variáveis de ambiente
 
@@ -209,16 +210,20 @@ Quando o gateway falha, o pagamento fica `FAILED` com o motivo e a resposta traz
 
 Renderizadas no servidor com EJS (sem framework de front-end). Contratos em [checkout Pix](specs/001-checkout-pix/contracts/pages.md) e [contas e histórico](specs/002-contas-historico/contracts/pages.md).
 
-| Rota                           | O que faz                                                                                    |
-| ------------------------------ | -------------------------------------------------------------------------------------------- |
-| `GET /?q=`                     | vitrine pública; com `q`, busca por título ou descrição                                      |
-| `GET/POST /cadastro`           | cria a conta, renova o identificador da sessão e entra                                       |
-| `GET/POST /entrar`             | autentica e preserva um retorno interno validado                                             |
-| `POST /sair`                   | destrói a sessão e limpa o cookie                                                            |
-| `GET /produtos/:slug`          | detalhe público; a compra exige conta e usa nome e e-mail editáveis                          |
-| `POST /produtos/:slug/comprar` | valida CSRF, usa a conta e o preço do servidor e redireciona para o status (303)             |
-| `GET /minhas-compras`          | lista somente as compras da conta, dez por página                                            |
-| `GET /pagamentos/:id`          | detalhe do dono, código Pix, polling e linha do tempo; pagamento de outra conta responde 404 |
+| Rota                             | O que faz                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /?q=`                       | vitrine pública; com `q`, busca por título ou descrição                                |
+| `GET/POST /cadastro`             | cria a conta, renova o identificador da sessão e entra                                 |
+| `GET/POST /entrar`               | autentica e preserva um retorno interno validado                                       |
+| `POST /sair`                     | destrói a sessão e limpa o cookie                                                      |
+| `GET /produtos/:slug`            | detalhe público; a compra exige conta e usa nome e e-mail editáveis                    |
+| `POST /produtos/:slug/comprar`   | valida CSRF, usa a conta e o preço do servidor e redireciona para o status (303)       |
+| `GET /minhas-compras`            | lista somente as compras da conta, dez por página                                      |
+| `GET /pagamentos/:id`            | detalhe do dono, código Pix, polling, ações e linha do tempo; outra conta responde 404 |
+| `POST /pagamentos/:id/atualizar` | consulta o gateway (1 vez a cada 10 s por conta e pagamento) e volta ao detalhe (303)  |
+| `POST /pagamentos/:id/cancelar`  | cancela o pagamento pendente depois da confirmação na própria página                   |
+| `POST /pagamentos/:id/simular`   | modo demonstração: aprova, recusa ou expira; só existe com `ENABLE_SIMULATOR=true`     |
+| `GET /docs`                      | referência navegável da API (OpenAPI), sem sessão                                      |
 
 Como o front-end funciona:
 
@@ -240,17 +245,24 @@ Como o front-end funciona:
 
 Base: `http://localhost:3000/api/v1`. Valores em centavos.
 
-| Método | Rota                          | Sessão | O que faz                                                     |
-| ------ | ----------------------------- | ------ | ------------------------------------------------------------- |
-| GET    | `/health` (fora de `/api/v1`) | não    | saúde do app e do banco                                       |
-| GET    | `/products`                   | não    | produtos ativos                                               |
-| POST   | `/auth/register`              | não    | cria conta e inicia sessão                                    |
-| POST   | `/auth/login`                 | não    | autentica e inicia sessão                                     |
-| GET    | `/auth/me`                    | sim    | devolve `{ id, name, email }` da conta                        |
-| POST   | `/auth/logout`                | sim    | encerra a sessão                                              |
-| POST   | `/payments`                   | sim    | cria um pagamento para o produto, usando preço e dono do back |
-| GET    | `/payments?page=1`            | sim    | histórico da conta, dez itens por página                      |
-| GET    | `/payments/:id`               | sim    | detalhe do dono e eventos públicos; terceiro recebe 404       |
+| Método | Rota                          | Sessão | O que faz                                                      |
+| ------ | ----------------------------- | ------ | -------------------------------------------------------------- |
+| GET    | `/health` (fora de `/api/v1`) | não    | saúde do app e do banco                                        |
+| GET    | `/products`                   | não    | produtos ativos                                                |
+| POST   | `/auth/register`              | não    | cria conta e inicia sessão                                     |
+| POST   | `/auth/login`                 | não    | autentica e inicia sessão                                      |
+| GET    | `/auth/me`                    | sim    | devolve `{ id, name, email }` da conta                         |
+| POST   | `/auth/logout`                | sim    | encerra a sessão                                               |
+| POST   | `/payments`                   | sim    | cria um pagamento para o produto, usando preço e dono do back  |
+| GET    | `/payments?page=1`            | sim    | histórico da conta, dez itens por página                       |
+| GET    | `/payments/:id`               | sim    | detalhe do dono e eventos públicos; terceiro recebe 404        |
+| POST   | `/payments/:id/refresh`       | sim    | consulta o gateway e aplica o novo status se for permitido     |
+| POST   | `/payments/:id/cancel`        | sim    | cancela o pagamento pendente; outro status responde 409        |
+| POST   | `/dev/payments/:id/simulate`  | sim    | modo demonstração (`APPROVED`, `DECLINED` ou `EXPIRED`)        |
+| POST   | `/webhooks/juntosefaz`        | não    | notificação do gateway, autenticada por `x-signature` (HMAC)   |
+| GET    | `/docs` e `/openapi.yaml`     | não    | documentação navegável e documento OpenAPI (fora de `/api/v1`) |
+
+**Documentação completa:** com o app rodando, abra [http://localhost:3000/docs](http://localhost:3000/docs). A página lista todas as rotas (API, páginas, webhook e infraestrutura) com entradas, respostas, erros e exemplos fictícios. O "Try it out" funciona só para consultas (GET), para a documentação nunca criar, cancelar ou simular um pagamento por clique.
 
 ```bash
 # Produtos
@@ -288,7 +300,22 @@ Resposta de um pagamento:
 }
 ```
 
-`isSettled` fica `true` quando o comprador já tem uma resposta (qualquer status diferente de `PENDING`); é o sinal para a página de status parar de consultar. Contratos completos em [checkout Pix](specs/001-checkout-pix/contracts/http-api.md) e [contas e histórico](specs/002-contas-historico/contracts/http-api.md).
+### Webhook, atualizar status, cancelar e simular
+
+- **Webhook assinado.** O gateway não documenta webhook, então o projeto define o contrato: `x-signature` é o HMAC SHA-256 (hexadecimal) dos bytes brutos do corpo, com `WEBHOOK_SECRET`. A rota lê o corpo cru antes do parser JSON, compara a assinatura em tempo constante e só então confia no conteúdo.
+- **Idempotente.** A chave é o `eventId` ou, sem ele, o SHA-256 do corpo. Um índice único parcial no PostgreSQL garante que só a primeira entrega autêntica aplique a mudança, mesmo com duas cópias chegando ao mesmo tempo. Cada tentativa vira uma linha em `webhook_deliveries` (`PROCESSED`, `IGNORED_DUPLICATE`, `IGNORED_INVALID_TRANSITION` ou `REJECTED`), sem guardar assinatura, segredo nem corpo.
+- **Atualizar status** consulta o gateway e só aplica uma transição permitida (evento `POLL`). Mesmo status é sucesso sem evento. Limite de uma consulta a cada 10 s por conta e pagamento, compartilhado entre API e página.
+- **Cancelar** valida `PENDING` antes de chamar o gateway (evento `MANUAL`); outro status responde 409.
+- **Modo demonstração** (`ENABLE_SIMULATOR=true`) aprova, recusa ou expira um pagamento pendente do dono (evento `SIMULATOR`). Com a flag desligada, as rotas nem são registradas.
+
+Demonstração local do webhook (com o app rodando e um pagamento seu):
+
+```bash
+npm run webhook:send -- <paymentId> approved evt_demo_001   # {"received":true,"status":"processed"}
+npm run webhook:send -- <paymentId> approved evt_demo_001   # {"received":true,"status":"ignored_duplicate"}
+```
+
+`isSettled` fica `true` quando o comprador já tem uma resposta (qualquer status diferente de `PENDING`); é o sinal para a página de status parar de consultar. Contratos completos em [checkout Pix](specs/001-checkout-pix/contracts/http-api.md), [contas e histórico](specs/002-contas-historico/contracts/http-api.md) e [webhook e reconciliação](specs/003-webhook-reconciliacao/contracts/http-api.md).
 
 ## Segurança
 
@@ -346,6 +373,7 @@ Na feature 002, consulte a [especificação](specs/002-contas-historico/spec.md)
 | 27/11/2026 | Melhoria da vitrine  | Layout inspirado em marketplaces, imagens dos produtos (campo `imageUrl` + migration), busca, carrossel, fontes próprias, linha do tempo no status, prints de desktop e celular. 201 testes.                                                                                               |
 | 27/11/2026 | Plano da feature 002 | Especificação, plano, contratos e tarefas para contas de usuário, sessão, CSRF e “Minhas compras”. Codex selecionado como padrão no Spec Kit.                                                                                                                                              |
 | 28/11/2026 | Feature 002 completa | Cadastro, login, logout, sessão no PostgreSQL, CSRF, compra autenticada, histórico paginado e linha do tempo. 260 testes; Compose validado em banco vazio e com compra legada; navegador em 1280 px e 375 px.                                                                              |
+| 28/11/2026 | Feature 003          | Webhook assinado e idempotente com auditoria (`webhook_deliveries`), atualizar status, cancelamento, modo demonstração e documentação OpenAPI em `/docs`. 422 testes; migration validada pelo Compose em banco novo e em base da 002; navegador em 1280 px e 375 px com gateway simulado.  |
 
 ## Uso de inteligência artificial
 
@@ -367,6 +395,7 @@ O desafio permite IA e pede que o uso seja explicado aqui. Registro detalhado po
 - **Fase 1 (base):** geração da spec, do plano e das tarefas da feature 001 com o Spec Kit; código da base (config, logger, erros, `/health`, Prisma, Docker, CI) e testes, feitos pelo Claude Code seguindo `tasks.md`.
 - **Feature 002 (contas e histórico):** o Codex implementou a migração aditiva, sessão no PostgreSQL, bcrypt, cadastro, login, logout, CSRF, limites, compra associada à conta, histórico paginado e linha do tempo. Os testes de cada história foram escritos e vistos falhando antes do código correspondente.
 - **Validação da feature 002:** o Codex executou lint, Prettier, TypeScript, build, 260 testes, migração pelo Compose em banco vazio e em banco com compra legada, além do fluxo em navegador com duas contas, teclado e larguras de 1280 px e 375 px. As capturas acima usam somente dados fictícios e gateway simulado.
+- **Feature 003 (webhook e reconciliação):** o Claude Code implementou a tabela de auditoria com índice único parcial, a verificação HMAC sobre os bytes brutos, a idempotência resolvida pelo PostgreSQL, as ações de atualizar, cancelar e simular (API e páginas), o limite de verificação e a documentação OpenAPI. Os testes de cada fase foram escritos e vistos falhando antes do código.
 - **Documentação:** este README.
 
 **Finalidade:** organizar o trabalho antes de escrever código e ganhar tempo em texto e configuração, num prazo de 3 dias úteis.

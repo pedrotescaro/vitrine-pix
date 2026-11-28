@@ -13,11 +13,19 @@
  *   4. chama o gateway com reference = id do pagamento (idempotência);
  *   5. guarda id do gateway e Pix; aplica status final se o gateway já devolveu um;
  *   6. se o gateway falhar, marca FAILED com o motivo e devolve o erro com o paymentId.
+ *
+ * Ações sobre um pagamento existente (feature 003): atualizar status, cancelar e simular.
+ * Todas seguem a mesma ordem: dono → estado local → gateway → transição com trava otimista.
+ * Se o gateway falhar, nada muda no banco (o pagamento continua como estava).
  */
 import { AppError } from "../../errors/app-error.js";
 import type { PaymentEventSource, PaymentStatus } from "../../generated/prisma/enums.js";
 import { GatewayError } from "../../gateways/gateway.errors.js";
-import type { PaymentGateway } from "../../gateways/payment-gateway.js";
+import type {
+  GatewayPayment,
+  PaymentGateway,
+  SimulatedOutcome,
+} from "../../gateways/payment-gateway.js";
 import type { Logger } from "../../lib/logger.js";
 import type { ProductRepository } from "../products/product.repository.js";
 import type {
@@ -26,7 +34,7 @@ import type {
   PaymentWithProduct,
 } from "./payment.repository.js";
 import type { CreatePaymentInput } from "./payment.schemas.js";
-import { assertTransition, isSettled } from "./status-machine.js";
+import { assertTransition, canTransition, isSettled } from "./status-machine.js";
 
 /** Formato público de um pagamento (contracts/http-api.md). Sem e-mail do comprador. */
 export interface PaymentDto {
@@ -71,6 +79,24 @@ export interface PaymentHistoryDto {
 }
 
 export const PAYMENT_HISTORY_PAGE_SIZE = 10;
+
+/** Resultado da reconciliação: `changed` diz se o status mudou (para o aviso da página). */
+export interface RefreshResult {
+  payment: PaymentDto;
+  changed: boolean;
+}
+
+/** Quais ações a página do pagamento pode oferecer agora. */
+export interface PaymentActions {
+  /** Há id do gateway e o status ainda pode mudar (PENDING ou APPROVED). */
+  canRefresh: boolean;
+  /** Só pagamento pendente com cobrança no gateway. */
+  canCancel: boolean;
+  /** Mesma regra do cancelamento; a página só mostra se o modo demonstração estiver ligado. */
+  canSimulate: boolean;
+}
+
+const notFound = () => new AppError(404, "payment_not_found", "Pagamento não encontrado.");
 
 function toHistoryItemDto(payment: PaymentHistoryRow): PaymentHistoryItemDto {
   return {
@@ -176,11 +202,130 @@ export class PaymentService {
   }
 
   async getPayment(id: string, userId: string): Promise<PaymentDto> {
-    const payment = await this.deps.payments.findOwnedByIdWithProduct(id, userId);
-    if (!payment) {
-      throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
+    return toPaymentDto(await this.findOwned(id, userId));
+  }
+
+  /** Pagamento + ações disponíveis, para a página de status. */
+  async getPaymentPage(
+    id: string,
+    userId: string,
+  ): Promise<{ payment: PaymentDto; actions: PaymentActions }> {
+    const payment = await this.findOwned(id, userId);
+    const synced = payment.gatewayPaymentId !== null;
+    const pending = payment.status === "PENDING";
+    return {
+      payment: toPaymentDto(payment),
+      actions: {
+        canRefresh: synced && (pending || payment.status === "APPROVED"),
+        canCancel: synced && pending,
+        canSimulate: synced && pending,
+      },
+    };
+  }
+
+  /**
+   * "Atualizar status": consulta o gateway e aplica o novo status se for permitido.
+   * Mesmo status é sucesso sem evento. O staging costuma responder sempre `pending`
+   * (docs/gateway/juntosefaz.md), então na demo isso normalmente confirma o estado.
+   */
+  async refreshPayment(id: string, userId: string): Promise<RefreshResult> {
+    const payment = await this.findOwned(id, userId);
+    const remote = await this.callGateway(payment, (gatewayId) =>
+      this.deps.gateway.getPayment(gatewayId),
+    );
+
+    if (remote.status === payment.status) {
+      return { payment: toPaymentDto(payment), changed: false };
     }
-    return toPaymentDto(payment);
+    assertTransition(payment.status, remote.status);
+    await this.deps.payments.transition({
+      id: payment.id,
+      from: payment.status,
+      to: remote.status,
+      source: "POLL",
+      payload: { gatewayStatus: remote.status },
+    });
+    return { payment: await this.getPayment(id, userId), changed: true };
+  }
+
+  /** Cancela um pagamento pendente. Valida o estado ANTES de chamar o gateway. */
+  async cancelPayment(id: string, userId: string, reason?: string): Promise<PaymentDto> {
+    const payment = await this.findOwned(id, userId);
+    // O staging cancela em qualquer estado; a nossa máquina de estados é quem decide.
+    assertTransition(payment.status, "CANCELLED");
+    const remote = await this.callGateway(payment, (gatewayId) =>
+      this.deps.gateway.cancelPayment(gatewayId, reason),
+    );
+    await this.applyConfirmed(payment, remote, "CANCELLED", "MANUAL", reason ? { reason } : {});
+    return this.getPayment(id, userId);
+  }
+
+  /** Modo demonstração: aprova, recusa ou expira um pagamento pendente. */
+  async simulatePayment(
+    id: string,
+    userId: string,
+    outcome: SimulatedOutcome,
+  ): Promise<PaymentDto> {
+    const payment = await this.findOwned(id, userId);
+    assertTransition(payment.status, outcome);
+    const remote = await this.callGateway(payment, (gatewayId) =>
+      this.deps.gateway.simulate(gatewayId, outcome),
+    );
+    await this.applyConfirmed(payment, remote, outcome, "SIMULATOR", {});
+    return this.getPayment(id, userId);
+  }
+
+  /** Dono, legado e inexistente: o mesmo 404, sem revelar se o pagamento existe. */
+  private async findOwned(id: string, userId: string): Promise<PaymentWithProduct> {
+    const payment = await this.deps.payments.findOwnedByIdWithProduct(id, userId);
+    if (!payment) throw notFound();
+    return payment;
+  }
+
+  /** Chama o gateway pelo id salvo. Sem id, não inventamos um: a cobrança não chegou lá. */
+  private async callGateway(
+    payment: PaymentWithProduct,
+    call: (gatewayPaymentId: string) => Promise<GatewayPayment>,
+  ): Promise<GatewayPayment> {
+    if (!payment.gatewayPaymentId) {
+      throw new AppError(
+        409,
+        "payment_not_synced",
+        "Este pagamento não tem cobrança no serviço de pagamento para consultar.",
+      );
+    }
+    try {
+      return await call(payment.gatewayPaymentId);
+    } catch (error) {
+      throw error instanceof GatewayError ? error.duringAction() : error;
+    }
+  }
+
+  /**
+   * Aplica `expected` só se o gateway confirmou esse mesmo status. Outra resposta é
+   * inesperada: registramos no log e não mudamos nada.
+   */
+  private async applyConfirmed(
+    payment: PaymentWithProduct,
+    remote: GatewayPayment,
+    expected: PaymentStatus,
+    source: PaymentEventSource,
+    payload: Record<string, string>,
+  ): Promise<void> {
+    if (remote.status !== expected || !canTransition(payment.status, expected)) {
+      this.deps.logger.error(
+        { paymentId: payment.id, expected, gatewayStatus: remote.status },
+        "gateway respondeu um status diferente do pedido",
+      );
+      throw new GatewayError("bad_request");
+    }
+    await this.deps.payments.transition({
+      id: payment.id,
+      from: payment.status,
+      to: expected,
+      source,
+      payload: { ...payload, gatewayStatus: remote.status },
+    });
   }
 
   async listPayments(userId: string, page: number): Promise<PaymentHistoryDto> {

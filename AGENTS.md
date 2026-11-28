@@ -33,6 +33,7 @@ Pedro, estudante de ADS. Ele vai apresentar este código numa entrevista técnic
 | Smoke contra o staging     | `npm run test:smoke` (só com token; nunca na CI)                   |
 | Amostras reais do gateway  | `npm run gateway:samples`                                          |
 | Validação real do gateway  | `npm run gateway:smoke` (relatório em docs/gateway/TEST_REPORT.md) |
+| Webhook local assinado     | `npm run webhook:send -- <paymentId> <status> [eventId]`           |
 | Qualidade                  | `npm run lint && npm run format:check && npm run typecheck`        |
 | Migrations                 | `npm run db:migrate`                                               |
 | Seed                       | `npm run db:seed`                                                  |

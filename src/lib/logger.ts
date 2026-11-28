@@ -13,6 +13,8 @@ export type { Logger };
 export const REDACTED_PATHS = [
   "req.headers.authorization",
   "req.headers.cookie",
+  // Assinatura HMAC do webhook: não é o segredo, mas não tem por que ficar em log.
+  'req.headers["x-signature"]',
   "req.body.password",
   "req.body.passwordHash",
   "req.body._csrf",

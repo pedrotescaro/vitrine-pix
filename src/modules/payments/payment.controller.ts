@@ -5,9 +5,11 @@
 import type { RequestHandler } from "express";
 import { authenticatedUser } from "../../middlewares/auth.js";
 import {
+  cancelPaymentSchema,
   createPaymentSchema,
   paymentIdParamsSchema,
   paymentListQuerySchema,
+  simulatePaymentSchema,
 } from "./payment.schemas.js";
 import type { PaymentService } from "./payment.service.js";
 
@@ -28,5 +30,26 @@ export function createPaymentController(service: PaymentService) {
     res.json(await service.listPayments(authenticatedUser(res).id, page));
   };
 
-  return { create, index, show };
+  /** POST /payments/:id/refresh — 200 com o pagamento, mudando ou não o status. */
+  const refresh: RequestHandler = async (req, res) => {
+    const { id } = paymentIdParamsSchema.parse(req.params);
+    const { payment } = await service.refreshPayment(id, authenticatedUser(res).id);
+    res.json(payment);
+  };
+
+  /** POST /payments/:id/cancel — corpo `{ reason? }`. */
+  const cancel: RequestHandler = async (req, res) => {
+    const { id } = paymentIdParamsSchema.parse(req.params);
+    const { reason } = cancelPaymentSchema.parse(req.body ?? {});
+    res.json(await service.cancelPayment(id, authenticatedUser(res).id, reason));
+  };
+
+  /** POST /dev/payments/:id/simulate — só existe com ENABLE_SIMULATOR=true. */
+  const simulate: RequestHandler = async (req, res) => {
+    const { id } = paymentIdParamsSchema.parse(req.params);
+    const { status } = simulatePaymentSchema.parse(req.body);
+    res.json(await service.simulatePayment(id, authenticatedUser(res).id, status));
+  };
+
+  return { cancel, create, index, refresh, show, simulate };
 }

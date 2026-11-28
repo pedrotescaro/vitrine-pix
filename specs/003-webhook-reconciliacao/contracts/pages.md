@@ -18,7 +18,7 @@
 | POST   | `/pagamentos/:id/cancelar`  | Exige dono, CSRF e `PENDING`, cancela e redireciona 303 ao detalhe.           |
 | POST   | `/pagamentos/:id/simular`   | Só existe no modo demo; aceita estado permitido e redireciona 303 ao detalhe. |
 
-Avisos são códigos de uma lista fechada na query do redirecionamento e viram texto no servidor. Texto arbitrário recebido na URL nunca é refletido. Erros de validação, conflito e gateway usam a página de erro atual com retorno seguro.
+Avisos são códigos de uma lista fechada na query do redirecionamento (`status-atualizado`, `status-confirmado`, `pagamento-cancelado`, `simulacao-aplicada`) e viram texto no servidor. Texto arbitrário recebido na URL nunca é refletido. Erros de validação, conflito e gateway usam a página de erro atual com retorno seguro: "Voltar ao pagamento", com o caminho montado no servidor a partir do UUID da rota.
 
 ## Documentação da API
 

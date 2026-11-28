@@ -68,3 +68,22 @@ Validar login, compra, atualização, cancelamento, os três estados simulados, 
 ## Gateway real
 
 `npm run gateway:smoke` é opcional, manual e só pode ser executado quando houver token novo e autorizado no `.env`. Um token enviado por conversa, log ou issue deve ser revogado e não pode ser reutilizado.
+
+## Resultado da validação final (28/11/2026)
+
+PostgreSQL 16 descartável, segredos fictícios, gateway interceptado pelo nock, sem staging e sem `.env`.
+
+| Verificação                                          | Resultado                                                                                          |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `npm run lint`, `format:check`, `typecheck`, `build` | Passaram                                                                                           |
+| Testes unitários                                     | 16 arquivos, 267 testes, todos passaram                                                            |
+| Testes de integração                                 | 14 arquivos, 155 testes, todos passaram                                                            |
+| Total                                                | 422 testes (linha de base: 260)                                                                    |
+| Migração em banco novo pelo Compose                  | 4 migrations aplicadas; `/health`, `/docs`, `/openapi.yaml` com 200                                |
+| Migração sobre base da 002                           | `webhook-migration.test.ts`: pagamento aprovado e evento preservados                               |
+| Webhook no contêiner                                 | Assinatura inválida 401 e registrada; `webhook:send` → `rejected`, repetição → `ignored_duplicate` |
+| Navegador 1280 px                                    | Atualizar (aviso recebe o foco), aprovar simulado, linha do tempo, sem rolagem lateral             |
+| Navegador 375 px                                     | Cancelar com confirmação, webhook refletido pelo polling, `/docs` sem erro no console              |
+| Varredura de segredos                                | Diff, YAML, HTML e init do Swagger sem token, assinatura ou e-mail real                            |
+
+Pendente: smoke real no staging (exige token renovado e autorização) e capturas oficiais em `docs/img/`.

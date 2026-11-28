@@ -400,6 +400,33 @@ code {
   color: #fff;
 }
 
+.button--ghost {
+  background: transparent;
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+.button--ghost:hover {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.button--danger {
+  background: var(--color-danger);
+  color: #fff;
+}
+
+.button--danger:hover {
+  background: #8f1c13;
+  color: #fff;
+}
+
+.button:focus-visible,
+summary.button:focus-visible {
+  outline: 3px solid var(--color-navy);
+  outline-offset: 2px;
+}
+
 .button--block {
   width: 100%;
 }
@@ -434,6 +461,17 @@ code {
 .alert--danger a {
   color: var(--color-danger);
   font-weight: 700;
+}
+
+.alert--success {
+  background: #e3f6ec;
+  border: 1px solid var(--color-success);
+  color: var(--color-success);
+}
+
+.alert:focus-visible {
+  outline: 3px solid var(--color-navy);
+  outline-offset: 2px;
 }
 
 /* Selo de status: a cor reforça, o texto informa. */
@@ -1052,6 +1090,87 @@ code {
 
 .auto-refresh {
   margin-bottom: var(--space-3);
+}
+
+/* ---------- Ações do pagamento (atualizar, cancelar, demonstração) ---------- */
+.payment-actions {
+  margin-block: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.payment-actions__title {
+  font-size: 1rem;
+  margin-bottom: var(--space-3);
+}
+
+.payment-actions__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.payment-actions form {
+  margin: 0;
+}
+
+.payment-actions__row + .hint {
+  margin-top: var(--space-3);
+}
+
+.confirm summary {
+  list-style: none;
+}
+
+.confirm summary::-webkit-details-marker {
+  display: none;
+}
+
+.confirm[open] summary {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.confirm__body {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-bg);
+  max-width: 28rem;
+}
+
+.confirm__body p {
+  margin-top: 0;
+}
+
+.demo {
+  margin-top: var(--space-4);
+}
+
+.demo__fieldset {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-teal-dark);
+  border-radius: var(--radius-sm);
+  background: var(--color-teal-soft);
+}
+
+.demo__legend {
+  padding-inline: var(--space-2);
+  font-weight: 700;
+  color: var(--color-navy);
+}
+
+.demo__fieldset .hint {
+  margin-top: 0;
+}
+
+.demo__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 /* ---------- Histórico de compras ---------- */

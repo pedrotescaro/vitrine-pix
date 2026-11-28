@@ -5,8 +5,11 @@
  * (`DATABASE_URL_TEST`, nunca o de desenvolvimento) e o adapter real do gateway
  * apontando para uma URL inventada, interceptada pelo nock.
  */
+import { createHmac } from "node:crypto";
 import bcrypt from "bcrypt";
+import nock from "nock";
 import { pino } from "pino";
+import type { PaymentStatus } from "../../src/generated/prisma/enums.js";
 import request from "supertest";
 import { createApp } from "../../src/app.js";
 import type { RateLimitOptions } from "../../src/middlewares/rate-limit.js";
@@ -26,6 +29,9 @@ export const prisma = createPrismaClient(databaseUrl);
 const silentLogger = pino({ level: "silent" });
 export const testSessionStore = createSessionStore(databaseUrl, silentLogger);
 
+/** Segredo fictício do webhook. Nunca é o valor do `.env`. */
+export const TEST_WEBHOOK_SECRET = "segredo-ficticio-do-webhook-com-32-caracteres";
+
 interface TestAppOptions {
   /**
    * Troca o `fetch` do adapter para simular um gateway que não responde:
@@ -34,6 +40,52 @@ interface TestAppOptions {
   fetch?: typeof fetch;
   /** Limite de compras por janela. Padrão alto, para o rate limit não interferir nos outros testes. */
   paymentRateLimit?: RateLimitOptions;
+  /** Liga as rotas do modo demonstração. Padrão: desligado, como em produção. */
+  enableSimulator?: boolean;
+}
+
+/** HMAC SHA-256 hexadecimal do corpo, no formato do cabeçalho `x-signature`. */
+export function signWebhook(body: string, secret = TEST_WEBHOOK_SECRET): string {
+  return createHmac("sha256", secret).update(body).digest("hex");
+}
+
+/** Gateway falso respondendo à consulta de um pagamento. */
+export function mockGatewayGet(gatewayPaymentId: string, status: string) {
+  return nock(GATEWAY_ORIGIN)
+    .get(`/api/v1/payments/${gatewayPaymentId}`)
+    .reply(200, { id: gatewayPaymentId, type: "payments", status, simulated: true });
+}
+
+/** Gateway falso respondendo a uma ação (cancel, approve, decline, expire). */
+export function mockGatewayAction(gatewayPaymentId: string, action: string, status: string) {
+  return nock(GATEWAY_ORIGIN)
+    .post(`/api/v1/payments/${gatewayPaymentId}/${action}`)
+    .reply(200, { id: gatewayPaymentId, type: "payments", status, simulated: true });
+}
+
+/** Pagamento pronto no banco, com id do gateway e evento de criação. */
+export async function createStoredPayment(
+  options: {
+    userId?: string | null;
+    status?: PaymentStatus;
+    gatewayPaymentId?: string | null;
+  } = {},
+) {
+  const product = await createProduct({ title: "E-book Teste" });
+  return prisma.payment.create({
+    data: {
+      productId: product.id,
+      customerName: "Fulano de Tal",
+      customerEmail: "fulano@example.test",
+      amountCents: product.priceCents,
+      status: options.status ?? "PENDING",
+      gatewayPaymentId:
+        options.gatewayPaymentId === undefined ? "payments_abc" : options.gatewayPaymentId,
+      pixCode: "SIMULATED_PIX_NOT_PAYABLE_payments_abc",
+      ...(options.userId && { userId: options.userId }),
+      events: { create: { fromStatus: null, toStatus: "PENDING", source: "API" } },
+    },
+  });
 }
 
 export function buildTestApp(options: TestAppOptions = {}) {
@@ -43,6 +95,8 @@ export function buildTestApp(options: TestAppOptions = {}) {
       await prisma.$queryRaw`SELECT 1`;
     },
     paymentRateLimit: options.paymentRateLimit ?? { windowMs: 60_000, limit: 1000 },
+    webhookSecret: TEST_WEBHOOK_SECRET,
+    enableSimulator: options.enableSimulator ?? false,
     prisma,
     session: { store: testSessionStore.store, secret: TEST_SESSION_SECRET, secureCookies: false },
     gateway: new JuntosSeFazGateway({

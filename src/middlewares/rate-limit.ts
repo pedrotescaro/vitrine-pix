@@ -83,3 +83,41 @@ export function createAuthLimiters() {
 }
 
 export type AuthLimiters = ReturnType<typeof createAuthLimiters>;
+
+/** Uma verificação do mesmo pagamento por conta a cada 10 segundos (spec 003, RF-009). */
+export const DEFAULT_REFRESH_RATE_LIMIT: RateLimitOptions = { windowMs: 10_000, limit: 1 };
+
+/**
+ * Respostas que não chegam ao gateway e por isso não gastam a cota: id inválido (400),
+ * sem sessão (401), CSRF (403), pagamento invisível (404) e tipo de conteúdo (415).
+ */
+const UNCOUNTED_STATUSES = new Set([400, 401, 403, 404, 415]);
+
+/**
+ * Limite do "Atualizar status", com chave conta + pagamento.
+ *
+ * O mesmo limitador é ligado na API e no formulário da página, então alternar entre os
+ * dois não contorna a regra. A chave não usa IP: pessoas atrás do mesmo endereço não se
+ * bloqueiam. Fica depois das guardas de sessão, JSON e CSRF.
+ */
+export function createRefreshRateLimit(options: RateLimitOptions): RequestHandler {
+  return rateLimit({
+    windowMs: options.windowMs,
+    limit: options.limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: (req, res) =>
+      `${res.locals.currentUser?.id ?? "anonimo"}:${String(req.params.id ?? "")}`,
+    skipFailedRequests: true,
+    requestWasSuccessful: (_req, res) => !UNCOUNTED_STATUSES.has(res.statusCode),
+    handler: (_req, _res, next) => {
+      next(
+        new AppError(
+          429,
+          "rate_limited",
+          "Muitas tentativas em pouco tempo. Aguarde dez segundos antes de verificar de novo.",
+        ),
+      );
+    },
+  });
+}

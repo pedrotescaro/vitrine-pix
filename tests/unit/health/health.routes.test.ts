@@ -17,6 +17,7 @@ function buildApp(checkDatabase: () => Promise<void>) {
     // O /health não usa banco nem gateway diretamente: objetos vazios bastam aqui.
     prisma: {} as PrismaClient,
     gateway: {} as PaymentGateway,
+    webhookSecret: "segredo-ficticio-do-webhook-do-health",
     session: {
       store: new session.MemoryStore(),
       secret: "segredo-ficticio-do-teste-de-health",

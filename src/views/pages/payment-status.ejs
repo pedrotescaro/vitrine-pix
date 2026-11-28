@@ -5,6 +5,8 @@
     status   statusView(payment.status): rótulo, tom e mensagem
     failure  explicação do motivo quando FAILED, senão null
     loginUrl rota de entrada com retorno seguro para este pagamento
+    notice   texto do aviso depois de uma ação (lista fechada em view-helpers.ts) ou null
+    actions  { canRefresh, canCancel, canSimulate }: quais formulários aparecem
 
   `data-payment-id` e `data-settled` alimentam o /js/payment-status.js, que consulta a API
   a cada 5 s enquanto o pagamento estiver pendente e recarrega a página quando o status muda.
@@ -52,6 +54,13 @@
     <% } %>
   </ol>
 
+  <% if (notice) { %>
+    <%# Recebe o foco ao abrir: quem usa leitor de tela ouve o resultado da ação. %>
+    <div class="alert alert--success" role="status" tabindex="-1" autofocus data-notice>
+      <p><%= notice %></p>
+    </div>
+  <% } %>
+
   <p class="payment__status">
     Status: <%- include("../partials/status-badge", { status }) %>
   </p>
@@ -86,6 +95,53 @@
         Entrar novamente
       </a>
     </div>
+  <% } %>
+
+  <% if (actions.canRefresh || actions.canCancel || actions.canSimulate) { %>
+    <section class="payment-actions" aria-labelledby="payment-actions-title">
+      <h2 id="payment-actions-title" class="payment-actions__title">O que você pode fazer</h2>
+
+      <div class="payment-actions__row">
+        <% if (actions.canRefresh) { %>
+          <form method="post" action="/pagamentos/<%= payment.id %>/atualizar">
+            <%- include("../partials/csrf", { token: csrfToken }) %>
+            <button class="button button--secondary" type="submit">Atualizar status</button>
+          </form>
+        <% } %>
+
+        <% if (actions.canCancel) { %>
+          <%# Sem JavaScript: o <details> abre a confirmação e o botão de dentro envia. %>
+          <details class="confirm">
+            <summary class="button button--ghost">Cancelar pagamento</summary>
+            <form class="confirm__body" method="post" action="/pagamentos/<%= payment.id %>/cancelar">
+              <%- include("../partials/csrf", { token: csrfToken }) %>
+              <p>O código Pix deixa de valer e esta ação não pode ser desfeita.</p>
+              <button class="button button--danger" type="submit">Confirmar cancelamento</button>
+            </form>
+          </details>
+        <% } %>
+      </div>
+      <% if (actions.canRefresh) { %>
+        <p class="hint">"Atualizar status" consulta o serviço de pagamento agora. Uma consulta a cada 10 segundos.</p>
+      <% } %>
+
+      <% if (actions.canSimulate) { %>
+        <form class="demo" method="post" action="/pagamentos/<%= payment.id %>/simular">
+          <%- include("../partials/csrf", { token: csrfToken }) %>
+          <fieldset class="demo__fieldset">
+            <legend class="demo__legend">Modo demonstração</legend>
+            <p class="hint">
+              Simula o resultado no ambiente de testes do gateway. Nenhum dinheiro é movimentado.
+            </p>
+            <div class="demo__buttons">
+              <button class="button button--secondary" type="submit" name="status" value="APPROVED">Aprovar</button>
+              <button class="button button--secondary" type="submit" name="status" value="DECLINED">Recusar</button>
+              <button class="button button--secondary" type="submit" name="status" value="EXPIRED">Expirar</button>
+            </div>
+          </fieldset>
+        </form>
+      <% } %>
+    </section>
   <% } %>
 
   <% if (failure) { %>

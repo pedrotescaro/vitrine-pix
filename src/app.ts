@@ -7,7 +7,8 @@
  * `listen` é o `server.ts`.
  *
  * Ordem dos middlewares (importa, porque o Express executa de cima para baixo):
- *   segurança → log → corpo → estáticos/health → sessão → conta → limites → rotas → erros
+ *   segurança → log → webhook (corpo bruto) → corpo → estáticos/health → sessão → conta →
+ *   limites → rotas → erros
  */
 import { fileURLToPath } from "node:url";
 import cookieParser from "cookie-parser";
@@ -24,7 +25,9 @@ import { notFoundHandler } from "./middlewares/not-found.js";
 import {
   createAuthLimiters,
   createPaymentRateLimit,
+  createRefreshRateLimit,
   DEFAULT_PAYMENT_RATE_LIMIT,
+  DEFAULT_REFRESH_RATE_LIMIT,
   type RateLimitOptions,
 } from "./middlewares/rate-limit.js";
 import { AuthRepository } from "./modules/auth/auth.repository.js";
@@ -32,6 +35,7 @@ import { createAuthApiRoutes, createAuthPagesRoutes } from "./modules/auth/auth.
 import { AuthService } from "./modules/auth/auth.service.js";
 import { createSessionMiddleware, type SessionDependencies } from "./modules/auth/session.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
+import { createDocsRoutes } from "./modules/docs/routes.js";
 import { createPagesRoutes } from "./modules/pages/pages.routes.js";
 import {
   eventSourceLabel,
@@ -47,6 +51,9 @@ import { PaymentService } from "./modules/payments/payment.service.js";
 import { ProductRepository } from "./modules/products/product.repository.js";
 import { createProductRoutes } from "./modules/products/product.routes.js";
 import { ProductService } from "./modules/products/product.service.js";
+import { WebhookRepository } from "./modules/webhooks/repository.js";
+import { createWebhookRoutes } from "./modules/webhooks/routes.js";
+import { WebhookService } from "./modules/webhooks/service.js";
 
 export interface AppDependencies {
   logger: Logger;
@@ -59,6 +66,12 @@ export interface AppDependencies {
   trustProxyHops?: number;
   /** Limite de compras por IP. Padrão: DEFAULT_PAYMENT_RATE_LIMIT (10 por minuto). */
   paymentRateLimit?: RateLimitOptions;
+  /** Limite de "Atualizar status". Padrão: DEFAULT_REFRESH_RATE_LIMIT (1 a cada 10 s). */
+  refreshRateLimit?: RateLimitOptions;
+  /** Segredo do HMAC do webhook (`WEBHOOK_SECRET`). Só existe no servidor. */
+  webhookSecret: string;
+  /** Monta as rotas do modo demonstração (`ENABLE_SIMULATOR`). Padrão: desligado. */
+  enableSimulator?: boolean;
 }
 
 /** Limite do corpo (JSON e formulário): o mesmo do gateway (32 KB), suficiente para tudo aqui. */
@@ -115,6 +128,15 @@ export function createApp(deps: AppDependencies): Express {
     }),
   );
 
+  // Webhook ANTES do express.json(): a assinatura precisa dos bytes brutos (raw-body.ts).
+  // Não passa por sessão nem CSRF; a autenticação é o HMAC.
+  const webhookService = new WebhookService({
+    deliveries: new WebhookRepository(deps.prisma),
+    secret: deps.webhookSecret,
+    logger: deps.logger,
+  });
+  app.use("/api/v1", createWebhookRoutes(webhookService));
+
   app.use(express.json({ limit: BODY_LIMIT }));
   app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT }));
 
@@ -122,15 +144,19 @@ export function createApp(deps: AppDependencies): Express {
   app.use(express.static(publicDir, { maxAge: "1h", index: false }));
 
   app.use(createHealthRouter({ checkDatabase: deps.checkDatabase }));
+  // Documentação pública da API, antes da sessão: abrir /docs não cria cookie.
+  app.use(createDocsRoutes());
   app.use(createSessionMiddleware(deps.session));
   const auth = new AuthService(new AuthRepository(deps.prisma));
   const authLimits = createAuthLimiters();
   app.use(loadCurrentUser(auth));
 
-  // Rate limit das duas portas de entrada da compra, com um contador compartilhado.
-  const paymentLimiter = createPaymentRateLimit(
-    deps.paymentRateLimit ?? DEFAULT_PAYMENT_RATE_LIMIT,
-  );
+  // Rate limits compartilhados entre API e páginas: as duas portas levam à mesma operação.
+  const limiters = {
+    purchase: createPaymentRateLimit(deps.paymentRateLimit ?? DEFAULT_PAYMENT_RATE_LIMIT),
+    refresh: createRefreshRateLimit(deps.refreshRateLimit ?? DEFAULT_REFRESH_RATE_LIMIT),
+  };
+  const enableSimulator = deps.enableSimulator ?? false;
 
   // Monta as camadas: repository (banco) → service (regras) → routes (HTTP).
   // API e páginas usam os MESMOS services: a regra de negócio existe num lugar só.
@@ -146,7 +172,7 @@ export function createApp(deps: AppDependencies): Express {
   const api = express.Router();
   api.use("/auth", createAuthApiRoutes(auth, authLimits));
   api.use(createProductRoutes(productService));
-  api.use(createPaymentRoutes(paymentService, paymentLimiter));
+  api.use(createPaymentRoutes(paymentService, limiters, { enableSimulator }));
   api.use(notFoundHandler);
   app.use("/api/v1", api);
 
@@ -158,7 +184,11 @@ export function createApp(deps: AppDependencies): Express {
   });
   pages.use(createAuthPagesRoutes(auth, authLimits, csrf));
   pages.use(
-    createPagesRoutes({ products: productService, payments: paymentService }, csrf, paymentLimiter),
+    createPagesRoutes(
+      { products: productService, payments: paymentService, enableSimulator },
+      csrf,
+      limiters,
+    ),
   );
   app.use(pages);
 

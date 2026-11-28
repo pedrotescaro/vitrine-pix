@@ -91,6 +91,25 @@ export function eventSourceLabel(event: {
   return event.fromStatus === null ? "Criação" : EVENT_SOURCE_LABELS[event.source];
 }
 
+/**
+ * Avisos depois de uma ação na página do pagamento (POST → 303 → GET com `?aviso=`).
+ * Só códigos desta lista viram texto; qualquer outro valor da URL é ignorado, então
+ * nada digitado na barra de endereço aparece na página.
+ */
+const PAYMENT_NOTICES: Readonly<Record<string, string>> = {
+  "status-atualizado": "Consultamos o serviço de pagamento e o status foi atualizado.",
+  "status-confirmado": "Consultamos o serviço de pagamento. O status continua o mesmo.",
+  "pagamento-cancelado": "Pagamento cancelado. O código Pix deixou de valer.",
+  "simulacao-aplicada": "Simulação aplicada. Nenhum dinheiro foi movimentado.",
+};
+
+export type PaymentNoticeCode = keyof typeof PAYMENT_NOTICES;
+
+export function paymentNotice(code: unknown): string | null {
+  if (typeof code !== "string" || !Object.hasOwn(PAYMENT_NOTICES, code)) return null;
+  return PAYMENT_NOTICES[code] ?? null;
+}
+
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",

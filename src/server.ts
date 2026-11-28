@@ -49,6 +49,8 @@ const app = createApp({
   },
   prisma,
   gateway,
+  webhookSecret: env.WEBHOOK_SECRET, // ⚠️ segredo: só existe no servidor
+  enableSimulator: env.ENABLE_SIMULATOR,
   session: {
     store: sessionStore.store,
     secret: env.SESSION_SECRET,

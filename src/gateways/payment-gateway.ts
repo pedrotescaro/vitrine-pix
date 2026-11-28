@@ -34,13 +34,21 @@ export interface GatewayPayment {
   raw: unknown;
 }
 
+/** Resultados que o modo demonstração pode pedir ao gateway (feature 003). */
+export const SIMULATED_OUTCOMES = ["APPROVED", "DECLINED", "EXPIRED"] as const;
+export type SimulatedOutcome = (typeof SIMULATED_OUTCOMES)[number];
+
 export interface PaymentGateway {
   /** Nome do provedor, gravado em `Payment.gatewayProvider`. */
   readonly provider: string;
   createPayment(input: CreateGatewayPaymentInput): Promise<GatewayPayment>;
+  /** Consulta o estado atual no provedor (reconciliação). */
   getPayment(gatewayPaymentId: string): Promise<GatewayPayment>;
-  /** Rota própria na feature 003. */
   cancelPayment(gatewayPaymentId: string, reason?: string): Promise<GatewayPayment>;
-  /** Rota própria na feature 003. */
   refundPayment(gatewayPaymentId: string, reason?: string): Promise<GatewayPayment>;
+  /**
+   * Pede ao ambiente de testes do provedor um resultado final (modo demonstração).
+   * Quem chama decide se a transição é permitida; o adapter só traduz a ação.
+   */
+  simulate(gatewayPaymentId: string, outcome: SimulatedOutcome): Promise<GatewayPayment>;
 }

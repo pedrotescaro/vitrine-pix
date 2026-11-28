@@ -25,7 +25,15 @@ import type {
   CreateGatewayPaymentInput,
   GatewayPayment,
   PaymentGateway,
+  SimulatedOutcome,
 } from "./payment-gateway.js";
+
+/** Resultado da demonstração → ação documentada do staging (docs/gateway/juntosefaz.md). */
+const SIMULATION_ACTIONS: Readonly<Record<SimulatedOutcome, string>> = {
+  APPROVED: "approve",
+  DECLINED: "decline",
+  EXPIRED: "expire",
+};
 
 export interface JuntosSeFazGatewayOptions {
   baseUrl: string;
@@ -103,6 +111,10 @@ export class JuntosSeFazGateway implements PaymentGateway {
 
   async refundPayment(gatewayPaymentId: string, reason?: string): Promise<GatewayPayment> {
     return this.action(gatewayPaymentId, "refund", reason);
+  }
+
+  async simulate(gatewayPaymentId: string, outcome: SimulatedOutcome): Promise<GatewayPayment> {
+    return this.action(gatewayPaymentId, SIMULATION_ACTIONS[outcome]);
   }
 
   private async action(gatewayPaymentId: string, action: string, reason?: string) {

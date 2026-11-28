@@ -29,9 +29,23 @@ const PAGE_TITLES: Readonly<Record<number, string>> = {
   400: "Requisição inválida",
   403: "Formulário inválido",
   404: "Página não encontrada",
+  409: "Ação não permitida",
   413: "Requisição grande demais",
   429: "Muitas tentativas",
+  502: "Serviço de pagamento indisponível",
+  503: "Serviço de pagamento indisponível",
+  504: "Serviço de pagamento indisponível",
 };
+
+/** Ações da página do pagamento: o erro oferece voltar ao detalhe daquele pagamento. */
+const PAYMENT_ACTION_PATH =
+  /^\/pagamentos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(?:atualizar|cancelar|simular)$/i;
+
+/** Link de retorno seguro: só um caminho montado aqui, nunca um valor vindo da requisição. */
+function backLinkFor(req: Request): string | null {
+  const id = PAYMENT_ACTION_PATH.exec(req.path)?.[1];
+  return id ? `/pagamentos/${id.toLowerCase()}` : null;
+}
 
 /**
  * Erros do `express.json()` (body-parser) carregam um `type` que diz o que houve.
@@ -143,6 +157,7 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
         pageTitle: PAGE_TITLES[response.status] ?? "Algo deu errado",
         status: response.status,
         message: response.message,
+        backUrl: backLinkFor(req),
       },
       (renderError: Error | null, html?: string) => {
         if (renderError) {

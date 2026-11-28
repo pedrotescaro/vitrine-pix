@@ -9,10 +9,17 @@ import { loginPath } from "../auth/return-path.js";
 import { productSlugParamsSchema } from "../products/product.schemas.js";
 import { createPagesController, type PagesDependencies } from "./pages.controller.js";
 
+export interface PageLimiters {
+  /** O mesmo contador de compras da API. */
+  purchase: RequestHandler;
+  /** O mesmo limite de "Atualizar status" da API (conta + pagamento, 10 s). */
+  refresh: RequestHandler;
+}
+
 export function createPagesRoutes(
   deps: PagesDependencies,
   csrf: CsrfProtection,
-  paymentLimiter: RequestHandler,
+  limiters: PageLimiters,
 ): Router {
   const router = Router();
   const controller = createPagesController(deps);
@@ -34,10 +41,27 @@ export function createPagesRoutes(
     "/produtos/:slug/comprar",
     requirePurchaseAuth,
     csrf.protect,
-    paymentLimiter,
+    limiters.purchase,
     controller.purchase,
   );
   router.get("/pagamentos/:id", requirePageAuth, controller.showPayment);
+  // Ações do pagamento: sessão → CSRF → (limite) → controller → 303 para o detalhe.
+  router.post(
+    "/pagamentos/:id/atualizar",
+    requirePageAuth,
+    csrf.protect,
+    limiters.refresh,
+    controller.refreshPayment,
+  );
+  router.post("/pagamentos/:id/cancelar", requirePageAuth, csrf.protect, controller.cancelPayment);
+  if (deps.enableSimulator) {
+    router.post(
+      "/pagamentos/:id/simular",
+      requirePageAuth,
+      csrf.protect,
+      controller.simulatePayment,
+    );
+  }
 
   return router;
 }
