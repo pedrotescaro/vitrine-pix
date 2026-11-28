@@ -4,15 +4,16 @@ Tabelas e colunas em `snake_case` no banco (`@map`), campos em `camelCase` no c�
 
 ## Product (`products`)
 
-| Campo       | Tipo        | Regras                                                             |
-| ----------- | ----------- | ------------------------------------------------------------------ |
-| id          | uuid        | PK, gerado pelo banco                                              |
-| slug        | text        | único; minúsculas, números e hífen; usado na URL `/produtos/:slug` |
-| title       | text        | 2 a 120 caracteres                                                 |
-| description | text        | texto completo; a vitrine mostra um resumo                         |
-| priceCents  | int         | 100 a 1.000.000 (R$ 1,00 a R$ 10.000,00)                           |
-| active      | boolean     | padrão `true`; inativo não aparece e não pode ser comprado         |
-| createdAt   | timestamptz | padrão `now()`                                                     |
+| Campo       | Tipo        | Regras                                                                                                                   |
+| ----------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| id          | uuid        | PK, gerado pelo banco                                                                                                    |
+| slug        | text        | único; minúsculas, números e hífen; usado na URL `/produtos/:slug`                                                       |
+| title       | text        | 2 a 120 caracteres                                                                                                       |
+| description | text        | texto completo; a vitrine mostra um resumo                                                                               |
+| priceCents  | int         | 100 a 1.000.000 (R$ 1,00 a R$ 10.000,00)                                                                                 |
+| imageUrl    | text?       | caminho da imagem de capa servida pelo app (`/img/products/<slug>.webp`); nulo = placeholder (migration `product_image`) |
+| active      | boolean     | padrão `true`; inativo não aparece e não pode ser comprado                                                               |
+| createdAt   | timestamptz | padrão `now()`                                                                                                           |
 
 Seed: 4 produtos (e-book, curso curto, template, kit), inseridos com upsert por `slug` (rodar duas vezes não duplica).
 

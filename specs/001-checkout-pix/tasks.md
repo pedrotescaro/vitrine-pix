@@ -159,6 +159,15 @@ description: "Lista de tarefas da feature 001 (Checkout Pix)"
 
 ---
 
+## Phase 8: Validação do gateway e melhoria da vitrine (pedido do Pedro, 27/11)
+
+- [x] T057 Script `scripts/gateway-smoke.ts` (`npm run gateway:smoke`): requisições reais ao staging, investigações e relatório em docs/gateway/TEST_REPORT.md
+- [x] T058 [P] Teste unitário de falha de conexão no adapter em tests/unit/gateways/juntosefaz.gateway.test.ts
+- [x] T059 Campo data-model.md Product.imageUrl (migration `product_image`), seed com imagens em src/public/img/products e `imageUrl` nos DTOs de produto e pagamento
+- [x] T060 Busca (FR-023) em product.repository.ts, product.service.ts, product.schemas.ts, rota da API e vitrine, com testes em tests/integration/products.test.ts e pages.test.ts
+- [x] T061 Novo layout das páginas (src/views, src/public/css/app.css), fontes em src/public/fonts e carrossel em src/public/js/carousel.js
+- [x] T062 Prints de desktop e celular em docs/img e documentação (README, DECISIONS, AI_USAGE)
+
 ## Dependencies & Execution Order
 
 - Setup (Phase 1) → Foundational (Phase 2) → US1 (Phase 3) → US2, US3 e US4 (podem andar em paralelo depois da US1) → Polish

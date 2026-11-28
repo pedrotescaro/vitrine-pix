@@ -48,13 +48,14 @@ Fora de `/api/v1`.
       "slug": "ebook-node-do-zero",
       "title": "E-book Node do Zero",
       "description": "...",
-      "priceCents": 3990
+      "priceCents": 3990,
+      "imageUrl": "/img/products/ebook-node-do-zero.webp"
     }
   ]
 }
 ```
 
-Só produtos ativos, ordenados por título.
+Só produtos ativos, ordenados por título. Busca opcional: `?q=termo` filtra por título ou descrição, sem diferenciar maiúsculas (até 80 caracteres; acima disso, 400 `validation_error`).
 
 ## POST /api/v1/payments
 
@@ -83,7 +84,11 @@ Validação: `productId` UUID; `customerName` 2–100 caracteres (com trim); `cu
   "method": "pix",
   "pixCode": "SIMULATED_PIX_NOT_PAYABLE_...",
   "failureReason": null,
-  "product": { "slug": "ebook-node-do-zero", "title": "E-book Node do Zero" },
+  "product": {
+    "slug": "ebook-node-do-zero",
+    "title": "E-book Node do Zero",
+    "imageUrl": "/img/products/ebook-node-do-zero.webp"
+  },
   "isSettled": false,
   "createdAt": "2026-11-27T12:00:00.000Z",
   "updatedAt": "2026-11-27T12:00:00.000Z"

@@ -143,3 +143,33 @@ CSS e JS ficam 1 hora em cache no navegador. Encontrado na prática: depois de m
 ## 2026-11-27: Templates sem lógica de texto
 
 Rótulos, tons e mensagens de status, mensagens de falha e o resumo da descrição ficam em `src/modules/pages/view-helpers.ts`, com testes unitários. Os templates EJS só montam a marcação. Cuidado registrado: comentário EJS não pode conter a sequência de fechamento de tag, porque ela encerra o comentário (aconteceu no `head.ejs`).
+
+## 2026-11-27: Validação real do gateway com relatório regenerável
+
+`npm run gateway:smoke` (`scripts/gateway-smoke.ts`) faz ~40 requisições reais ao staging, compara com a documentação e grava os resultados em `docs/gateway/TEST_REPORT.md`, entre marcadores; a análise escrita à mão fora dos marcadores é preservada. Sai com código 1 se um teste obrigatório falhar, o que permite usá-lo como checagem antes de uma demonstração. Timeout, queda de conexão, 429, 500 e 503 não são provocados no serviço de terceiros: ficam nos testes com mock, e o relatório diz isso explicitamente.
+Resultado em 27/11: 33/33 testes reais passaram. Confirmado com evidência: sem idempotência (mesma `reference` → ids diferentes), sem persistência (aprovar e consultar → `pending`), `?reference=` não filtra (sempre `payments_demo`), transições contraditórias aceitas e id inventado devolvendo 200. Nenhuma mudança de arquitetura foi necessária: tudo já estava tratado.
+Mantive os nomes de arquivo existentes em vez dos sugeridos no prompt de validação (ex.: `gateway-smoke.ts` em vez de `test-gateway.mjs`), para preservar a arquitetura; a correspondência está no relatório.
+
+## 2026-11-27: Imagem de capa como coluna `Product.imageUrl`
+
+Nova migration `product_image` com uma coluna opcional. Alternativa descartada: derivar o caminho do slug no template, o que esconderia um dado do produto fora do banco e quebraria com produtos sem imagem. As imagens ficam em `src/public/img/products` (WebP de 1200 px, ~80 KB cada; os originais em JPG tinham ~370 KB) e são servidas pelo próprio app.
+
+## 2026-11-27: Busca com `contains` + `mode: "insensitive"` do Prisma
+
+Gera um `ILIKE` parametrizado no PostgreSQL (sem risco de SQL injection). Para 4 produtos é mais que suficiente. Com um catálogo grande, o próximo passo seria busca textual (`tsvector` + índice GIN). O termo é limitado a 80 caracteres no Zod e no HTML.
+
+## 2026-11-27: Layout inspirado em marketplaces, identidade própria
+
+Pedido do Pedro: inspirar a interface no Mercado Livre sem copiar as cores. Peguei os padrões de layout (barra com busca, categorias, carrossel, faixa de benefícios, card com preço grande, caixa de compra fixa) e mantive o azul-marinho e o verde-água do logo. Não usei nenhum elemento visual, marca ou imagem do Mercado Livre.
+
+## 2026-11-27: Fontes próprias servidas pelo app
+
+Bricolage Grotesque (títulos e preços) e Plus Jakarta Sans (texto), em WOFF2 variável (~70 KB juntas), licença SIL OFL (arquivos de licença ao lado). São servidas pelo app em vez do Google Fonts: funciona offline e no Docker, não exige liberar outro domínio na CSP e não envia o IP do usuário a terceiros. `font-display: swap` e `preload` evitam texto invisível enquanto a fonte carrega.
+
+## 2026-11-27: Carrossel com rolagem nativa + JavaScript opcional
+
+A base é CSS (`overflow-x` + `scroll-snap`), que funciona sem JS e com o dedo no celular. O `carousel.js` só acrescenta as setas e a troca automática (pausada com mouse ou foco, desligada com `prefers-reduced-motion`). No desktop aparecem dois banners lado a lado, para o destaque não ocupar a primeira tela inteira.
+
+## 2026-11-27: Prints gerados com puppeteer-core fora do projeto
+
+O `--screenshot` do Edge sem janela captura antes de as imagens decodificarem. Para os prints do README usei o `puppeteer-core` (instalado só numa pasta temporária, não é dependência do projeto), que espera as imagens carregarem e permite largura de celular (390 px).
