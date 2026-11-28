@@ -25,13 +25,12 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-# Código compilado (inclui o client gerado do Prisma e o seed).
+# Código compilado, client gerado do Prisma, seed, views EJS e arquivos estáticos
+# (o `npm run build` copia src/views e src/public para dist/src).
 COPY --from=build /app/dist ./dist
 # Schema, migrations e config: a CLI do Prisma precisa deles para `migrate deploy`.
 COPY prisma ./prisma
 COPY prisma.config.ts ./
-# Arquivos estáticos e (na Fase 3) as views EJS não passam pelo tsc: copiados à parte.
-COPY src/public ./dist/src/public
 COPY docker/entrypoint.sh ./docker/entrypoint.sh
 
 # Roda sem privilégios de root.
