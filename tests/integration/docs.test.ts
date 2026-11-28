@@ -170,6 +170,16 @@ describe("GET /docs", () => {
     expect(res.text).not.toMatch(/https?:\/\/(unpkg|cdn|cdnjs|fonts)\./);
   });
 
+  it("se adapta ao celular e declara o idioma da página", async () => {
+    const res = await request(app).get("/docs/").expect(200);
+
+    // Sem a meta viewport, o celular desenha a página com 980 px e reduz tudo.
+    expect(res.text).toContain(
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    );
+    expect(res.text).toContain('<html lang="pt-BR">');
+  });
+
   it("serve os arquivos da interface localmente", async () => {
     await request(app).get("/docs/swagger-ui.css").expect(200);
     await request(app).get("/docs/swagger-ui-bundle.js").expect(200);

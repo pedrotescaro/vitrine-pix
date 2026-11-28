@@ -43,4 +43,22 @@ describe.skipIf(!token)("staging real da Juntos Se Faz", () => {
       gatewayPaymentId: "payments_smoke",
     });
   });
+
+  // Feature 003: as ações que o "Cancelar" e o modo demonstração usam, pelo adapter real.
+  it("cancela um pagamento (Cancelar pagamento)", async () => {
+    await expect(gateway.cancelPayment("payments_smoke", "Smoke test")).resolves.toMatchObject({
+      gatewayPaymentId: "payments_smoke",
+      status: "CANCELLED",
+    });
+  });
+
+  it.each(["APPROVED", "DECLINED", "EXPIRED"] as const)(
+    "simula o resultado %s (modo demonstração)",
+    async (outcome) => {
+      await expect(gateway.simulate("payments_smoke", outcome)).resolves.toMatchObject({
+        gatewayPaymentId: "payments_smoke",
+        status: outcome,
+      });
+    },
+  );
 });

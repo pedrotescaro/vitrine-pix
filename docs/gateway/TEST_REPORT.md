@@ -120,7 +120,7 @@ Nenhuma correção de código foi necessária a partir desta validação. A dive
 
 <!-- RESULTADOS:INICIO -->
 
-_Gerado por `npm run gateway:smoke` em 2026-11-28T00:21:13.076Z. Não edite à mão: rode o comando de novo._
+_Gerado por `npm run gateway:smoke` em 2026-11-28T18:15:47.577Z. Não edite à mão: rode o comando de novo._
 
 **Ambiente:** staging oficial (`https://www.juntosefaz.com.br/gateway/api/v1`), dados fictícios, token lido do ambiente e nunca impresso.
 
@@ -151,45 +151,45 @@ _Gerado por `npm run gateway:smoke` em 2026-11-28T00:21:13.076Z. Não edite à m
 | ---------- | ---- | ---- | ------- | ------- | ---------------------- |
 | 33         | 33   | 0    | 0       | 0       | 0                      |
 
-Tempo de resposta: mínimo 141 ms · mediana 153 ms · p95 283 ms · máximo 724 ms (inclui a latência da rede local).
+Tempo de resposta: mínimo 135 ms · mediana 150 ms · p95 266 ms · máximo 268 ms (inclui a latência da rede local).
 
 ### Resultados individuais
 
 | #   | Grupo         | Teste                                                        | Esperado | Recebido | Tempo  | Resultado | Observações                                                             |
 | --- | ------------- | ------------------------------------------------------------ | -------- | -------- | ------ | --------- | ----------------------------------------------------------------------- |
-| C1  | Conectividade | **GET /health com token**                                    | 200      | 200      | 724 ms | PASS      | -                                                                       |
-| C2  | Conectividade | **GET /balance com token (saldo simulado)**                  | 200      | 200      | 162 ms | PASS      | -                                                                       |
-| A1  | Autenticação  | **GET /health sem token**                                    | 401      | 401      | 162 ms | PASS      | -                                                                       |
-| A2  | Autenticação  | **GET /balance sem token**                                   | 401      | 401      | 159 ms | PASS      | -                                                                       |
-| A3  | Autenticação  | **GET /balance com token inválido**                          | 401      | 401      | 201 ms | PASS      | -                                                                       |
-| P1  | Pagamentos    | **POST /payments (pending, payload de referência)**          | 201      | 201      | 167 ms | PASS      | -                                                                       |
-| P2  | Pagamentos    | **POST /payments com status "approved" (força o resultado)** | 201      | 201      | 145 ms | PASS      | -                                                                       |
-| P3  | Pagamentos    | **POST /payments com status "declined" (força o resultado)** | 201      | 201      | 163 ms | PASS      | -                                                                       |
-| P4  | Pagamentos    | **POST /payments com status "failed" (força o resultado)**   | 201      | 201      | 153 ms | PASS      | -                                                                       |
-| P5  | Pagamentos    | POST /payments com status desconhecido "captured"            | 201      | 201      | 149 ms | PASS      | a doc diz que status fora de approved/declined/failed vira "pending"    |
-| P6  | Pagamentos    | GET /payments (lista)                                        | 200      | 200      | 148 ms | PASS      | -                                                                       |
-| P7  | Pagamentos    | **GET /payments/:id do pagamento criado**                    | 200      | 200      | 157 ms | PASS      | consulta não devolve pix_code, amount nem reference (só id e status)    |
-| S1  | Ações         | **POST /payments/:id/approve**                               | 200      | 200      | 167 ms | PASS      | -                                                                       |
-| S2  | Ações         | POST /payments/:id/decline                                   | 200      | 200      | 158 ms | PASS      | -                                                                       |
-| S3  | Ações         | **POST /payments/:id/cancel**                                | 200      | 200      | 153 ms | PASS      | -                                                                       |
-| S4  | Ações         | POST /payments/:id/expire                                    | 200      | 200      | 152 ms | PASS      | -                                                                       |
+| C1  | Conectividade | **GET /health com token**                                    | 200      | 200      | 266 ms | PASS      | -                                                                       |
+| C2  | Conectividade | **GET /balance com token (saldo simulado)**                  | 200      | 200      | 150 ms | PASS      | -                                                                       |
+| A1  | Autenticação  | **GET /health sem token**                                    | 401      | 401      | 159 ms | PASS      | -                                                                       |
+| A2  | Autenticação  | **GET /balance sem token**                                   | 401      | 401      | 150 ms | PASS      | -                                                                       |
+| A3  | Autenticação  | **GET /balance com token inválido**                          | 401      | 401      | 147 ms | PASS      | -                                                                       |
+| P1  | Pagamentos    | **POST /payments (pending, payload de referência)**          | 201      | 201      | 150 ms | PASS      | -                                                                       |
+| P2  | Pagamentos    | **POST /payments com status "approved" (força o resultado)** | 201      | 201      | 147 ms | PASS      | -                                                                       |
+| P3  | Pagamentos    | **POST /payments com status "declined" (força o resultado)** | 201      | 201      | 152 ms | PASS      | -                                                                       |
+| P4  | Pagamentos    | **POST /payments com status "failed" (força o resultado)**   | 201      | 201      | 158 ms | PASS      | -                                                                       |
+| P5  | Pagamentos    | POST /payments com status desconhecido "captured"            | 201      | 201      | 157 ms | PASS      | a doc diz que status fora de approved/declined/failed vira "pending"    |
+| P6  | Pagamentos    | GET /payments (lista)                                        | 200      | 200      | 161 ms | PASS      | -                                                                       |
+| P7  | Pagamentos    | **GET /payments/:id do pagamento criado**                    | 200      | 200      | 154 ms | PASS      | consulta não devolve pix_code, amount nem reference (só id e status)    |
+| S1  | Ações         | **POST /payments/:id/approve**                               | 200      | 200      | 150 ms | PASS      | -                                                                       |
+| S2  | Ações         | POST /payments/:id/decline                                   | 200      | 200      | 146 ms | PASS      | -                                                                       |
+| S3  | Ações         | **POST /payments/:id/cancel**                                | 200      | 200      | 167 ms | PASS      | -                                                                       |
+| S4  | Ações         | POST /payments/:id/expire                                    | 200      | 200      | 139 ms | PASS      | -                                                                       |
 | S5  | Ações         | **POST /payments/:id/refund**                                | 200      | 200      | 147 ms | PASS      | -                                                                       |
-| S6  | Ações         | POST /payments/:id/retry                                     | 200      | 200      | 143 ms | PASS      | -                                                                       |
-| S7  | Ações         | POST /payments/:id/confirm                                   | 200      | 200      | 147 ms | PASS      | -                                                                       |
-| S8  | Ações         | POST /payments/:id/capture                                   | 200      | 200      | 152 ms | PASS      | -                                                                       |
-| X1  | Pix           | POST /pix                                                    | 201      | 201      | 167 ms | PASS      | -                                                                       |
-| X2  | Pix           | GET /pix/:id                                                 | 200      | 200      | 145 ms | PASS      | -                                                                       |
-| W1  | Webhooks      | GET /webhooks                                                | 200      | 200      | 146 ms | PASS      | lista demonstrativa; a doc não descreve payload, assinatura nem entrega |
-| N1  | Erros         | **POST /payments sem token**                                 | 401      | 401      | 155 ms | PASS      | -                                                                       |
-| N2  | Erros         | **POST /payments com token inválido**                        | 401      | 401      | 153 ms | PASS      | -                                                                       |
-| N3  | Erros         | **amount negativo (-10)**                                    | 422      | 422      | 151 ms | PASS      | -                                                                       |
-| N4  | Erros         | **amount zero**                                              | 422      | 422      | 148 ms | PASS      | -                                                                       |
-| N5  | Erros         | amount como texto ("39.9")                                   | 422      | 422      | 141 ms | PASS      | -                                                                       |
+| S6  | Ações         | POST /payments/:id/retry                                     | 200      | 200      | 147 ms | PASS      | -                                                                       |
+| S7  | Ações         | POST /payments/:id/confirm                                   | 200      | 200      | 165 ms | PASS      | -                                                                       |
+| S8  | Ações         | POST /payments/:id/capture                                   | 200      | 200      | 145 ms | PASS      | -                                                                       |
+| X1  | Pix           | POST /pix                                                    | 201      | 201      | 151 ms | PASS      | -                                                                       |
+| X2  | Pix           | GET /pix/:id                                                 | 200      | 200      | 147 ms | PASS      | -                                                                       |
+| W1  | Webhooks      | GET /webhooks                                                | 200      | 200      | 144 ms | PASS      | lista demonstrativa; a doc não descreve payload, assinatura nem entrega |
+| N1  | Erros         | **POST /payments sem token**                                 | 401      | 401      | 143 ms | PASS      | -                                                                       |
+| N2  | Erros         | **POST /payments com token inválido**                        | 401      | 401      | 135 ms | PASS      | -                                                                       |
+| N3  | Erros         | **amount negativo (-10)**                                    | 422      | 422      | 158 ms | PASS      | -                                                                       |
+| N4  | Erros         | **amount zero**                                              | 422      | 422      | 151 ms | PASS      | -                                                                       |
+| N5  | Erros         | amount como texto ("39.9")                                   | 422      | 422      | 164 ms | PASS      | -                                                                       |
 | N6  | Erros         | amount ausente (a doc diz que nenhum campo é obrigatório)    | 201      | 201      | 146 ms | PASS      | -                                                                       |
-| N7  | Erros         | **JSON malformado**                                          | 400      | 400      | 144 ms | PASS      | -                                                                       |
-| N8  | Erros         | **endpoint inexistente**                                     | 404      | 404      | 203 ms | PASS      | -                                                                       |
-| N9  | Erros         | campos desconhecidos são ignorados                           | 201      | 201      | 150 ms | PASS      | -                                                                       |
-| N10 | Erros         | **corpo acima de 32 KB**                                     | 413      | 413      | 283 ms | PASS      | -                                                                       |
+| N7  | Erros         | **JSON malformado**                                          | 400      | 400      | 153 ms | PASS      | -                                                                       |
+| N8  | Erros         | **endpoint inexistente**                                     | 404      | 404      | 146 ms | PASS      | -                                                                       |
+| N9  | Erros         | campos desconhecidos são ignorados                           | 201      | 201      | 138 ms | PASS      | -                                                                       |
+| N10 | Erros         | **corpo acima de 32 KB**                                     | 413      | 413      | 268 ms | PASS      | -                                                                       |
 
 Em **negrito**: testes obrigatórios (falha deles faz o comando sair com código 1).
 
@@ -197,14 +197,14 @@ Em **negrito**: testes obrigatórios (falha deles faz o comando sair com código
 
 | Pergunta                                                                                                | Resposta                                                                                                                                              | Evidência                                                                                                             | Impacto no Vitrine Pix                                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 e 2. Mesma referência devolve o mesmo pagamento (idempotência)?                                       | Não: cada POST cria um id novo, mesmo com reference igual                                                                                             | reference a5c4ac9e-6dcd-471d-8c40-d383790d0931 → payments_fc657c672ad3e890 e payments_39d08ed3e4d95d26 (HTTP 201/201) | Sem idempotência no gateway: a proteção contra cobrança duplicada fica no nosso banco (Payment.id como reference) e o timeout não é repetido.                                |
+| 1 e 2. Mesma referência devolve o mesmo pagamento (idempotência)?                                       | Não: cada POST cria um id novo, mesmo com reference igual                                                                                             | reference b2d29547-343b-4cfe-be3b-d2cc0e291302 → payments_cf07a1603aad236d e payments_18dc0d73a110ef81 (HTTP 201/201) | Sem idempotência no gateway: a proteção contra cobrança duplicada fica no nosso banco (Payment.id como reference) e o timeout não é repetido.                                |
 | 3. Depois de aprovar, a consulta devolve o status aprovado (persistência)?                              | Não: a consulta devolve "pending"                                                                                                                     | approve → "approved"; GET logo depois → "pending"                                                                     | Um HTTP 200 da ação não significa estado salvo. O nosso banco é a fonte da verdade do status.                                                                                |
 | 4. Um id inventado devolve 404?                                                                         | Não: HTTP 200 com dados demonstrativos                                                                                                                | GET /payments/payments_id_que_nunca_existiu → HTTP 200, status "pending"                                              | A consulta não prova que o pagamento existe. Reconciliação (refresh) só pode aplicar transições válidas e nunca apagar dados nossos.                                         |
-| 5. A consulta por reference filtra resultados reais?                                                    | Não: devolve sempre o registro demonstrativo "payments_demo"                                                                                          | GET /payments?reference=65649a14-cb22-43fe-a53b-131b3eb99a63 (nunca criado) → 1 item(ns), id payments_demo            | Não dá para recuperar um pagamento pelo reference no gateway. O id do gateway fica salvo no nosso banco.                                                                     |
+| 5. A consulta por reference filtra resultados reais?                                                    | Não: devolve sempre o registro demonstrativo "payments_demo"                                                                                          | GET /payments?reference=b6c03ae2-4480-454e-9365-39a0b03a9ef9 (nunca criado) → 1 item(ns), id payments_demo            | Não dá para recuperar um pagamento pelo reference no gateway. O id do gateway fica salvo no nosso banco.                                                                     |
 | 6. O gateway recusa transições contraditórias (aprovar, depois recusar, reembolsar, voltar a pendente)? | Não: todas são aceitas com HTTP 200                                                                                                                   | approve → 200 "approved"; decline → 200 "declined"; refund → 200 "refunded"; retry → 200 "pending"                    | A máquina de estados precisa ficar no nosso back-end (status-machine.ts), que rejeita essas transições com 409.                                                              |
 | 7. Existe assinatura e entrega de webhooks documentada?                                                 | Não: /webhooks é um CRUD simulado; não há payload, cabeçalho de assinatura nem entrega de eventos na doc                                              | GET /webhooks (W1) devolve lista demonstrativa; doc consultada em https://www.juntosefaz.com.br/gateway/docs          | O webhook do Vitrine Pix (HMAC SHA-256 em x-signature, corpo bruto) é contrato interno do projeto, demonstrado por script local. Não é funcionalidade confirmada do gateway. |
-| 8. O código Pix é apenas demonstrativo?                                                                 | Sim: prefixo SIMULATED_PIX_NOT_PAYABLE_ seguido do id; não é um BR Code (EMV) pagável                                                                 | SIMULATED_PIX_NOT_PAYABLE_payments_ecdcba279fcdbf6c                                                                   | Não há como pagar de verdade: o simulador (ENABLE_SIMULATOR) é necessário para demonstrar aprovação.                                                                         |
-| 9. Diferença entre /payments e /pix?                                                                    | Mesmo formato de resposta; muda o prefixo do id (payments_ / pix_) e do pix_code. /pix sempre devolve pix_code; /payments devolve quando method é pix | POST /payments → id payments_ecdcba279fcdbf6c; POST /pix → id pix_d5c0f285f0144775                                    | Usamos /payments com method pix: um recurso só para criar, consultar e aplicar ações (cancel, refund).                                                                       |
+| 8. O código Pix é apenas demonstrativo?                                                                 | Sim: prefixo SIMULATED_PIX_NOT_PAYABLE_ seguido do id; não é um BR Code (EMV) pagável                                                                 | SIMULATED_PIX_NOT_PAYABLE_payments_b22784bd79a1f5e1                                                                   | Não há como pagar de verdade: o simulador (ENABLE_SIMULATOR) é necessário para demonstrar aprovação.                                                                         |
+| 9. Diferença entre /payments e /pix?                                                                    | Mesmo formato de resposta; muda o prefixo do id (payments_ / pix_) e do pix_code. /pix sempre devolve pix_code; /payments devolve quando method é pix | POST /payments → id payments_b22784bd79a1f5e1; POST /pix → id pix_87f43721225c9238                                    | Usamos /payments com method pix: um recurso só para criar, consultar e aplicar ações (cancel, refund).                                                                       |
 
 ### Respostas sanitizadas
 
@@ -281,7 +281,7 @@ Enviado:
 {
   "amount": 39.9,
   "currency": "BRL",
-  "reference": "3f0a0b92-95ee-4381-b98f-757042b91466",
+  "reference": "f293e53a-0025-4e3c-9a4a-6bed8dba4c26",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -298,15 +298,15 @@ Recebido:
   "description": "Produto digital de teste",
   "name": "Usuario Teste",
   "email": "t***@example.com",
-  "reference": "3f0a0b92-95ee-4381-b98f-757042b91466",
+  "reference": "f293e53a-0025-4e3c-9a4a-6bed8dba4c26",
   "method": "pix",
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "pending",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:15.087Z",
-  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_ecdcba279fcdbf6c"
+  "created_at": "2026-11-28T18:15:47.756Z",
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_b22784bd79a1f5e1"
 }
 ```
 
@@ -320,7 +320,7 @@ Enviado:
 {
   "amount": 39.9,
   "currency": "BRL",
-  "reference": "e9adc8e5-7310-4374-89ef-3b0ab62e60e4",
+  "reference": "29a23de1-6be6-4c1e-b307-7d6b6fc37293",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -338,15 +338,15 @@ Recebido:
   "description": "Produto digital de teste",
   "name": "Usuario Teste",
   "email": "t***@example.com",
-  "reference": "e9adc8e5-7310-4374-89ef-3b0ab62e60e4",
+  "reference": "29a23de1-6be6-4c1e-b307-7d6b6fc37293",
   "method": "pix",
   "status": "approved",
-  "id": "payments_8c3297807d50be2a",
+  "id": "payments_bfd68771a979f0c7",
   "type": "payments",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:15.390Z",
-  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_8c3297807d50be2a"
+  "created_at": "2026-11-28T18:15:48.065Z",
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_bfd68771a979f0c7"
 }
 ```
 
@@ -360,7 +360,7 @@ Enviado:
 {
   "amount": 39.9,
   "currency": "BRL",
-  "reference": "38b7dc4f-3c16-4610-9190-54292a5d3ad2",
+  "reference": "a4e2307c-6a5b-4ebc-bc91-e46dd28cda41",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -378,15 +378,15 @@ Recebido:
   "description": "Produto digital de teste",
   "name": "Usuario Teste",
   "email": "t***@example.com",
-  "reference": "38b7dc4f-3c16-4610-9190-54292a5d3ad2",
+  "reference": "a4e2307c-6a5b-4ebc-bc91-e46dd28cda41",
   "method": "pix",
   "status": "declined",
-  "id": "payments_fb0a7418f4c35c3b",
+  "id": "payments_3072f9941bd3771a",
   "type": "payments",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:15.704Z",
-  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_fb0a7418f4c35c3b"
+  "created_at": "2026-11-28T18:15:48.381Z",
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_3072f9941bd3771a"
 }
 ```
 
@@ -400,7 +400,7 @@ Enviado:
 {
   "amount": 39.9,
   "currency": "BRL",
-  "reference": "422a6cc0-551e-459e-8854-3c4b9dec06a4",
+  "reference": "16225616-4ca8-4425-b295-6aa9ee31413f",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -418,15 +418,15 @@ Recebido:
   "description": "Produto digital de teste",
   "name": "Usuario Teste",
   "email": "t***@example.com",
-  "reference": "422a6cc0-551e-459e-8854-3c4b9dec06a4",
+  "reference": "16225616-4ca8-4425-b295-6aa9ee31413f",
   "method": "pix",
   "status": "failed",
-  "id": "payments_c3db63b6f698a13d",
+  "id": "payments_996b7b8def677f7e",
   "type": "payments",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:16.014Z",
-  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_c3db63b6f698a13d"
+  "created_at": "2026-11-28T18:15:48.698Z",
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_996b7b8def677f7e"
 }
 ```
 
@@ -440,7 +440,7 @@ Enviado:
 {
   "amount": 39.9,
   "currency": "BRL",
-  "reference": "dfc3d0f7-8d06-4a57-b3d7-94e0678eeac2",
+  "reference": "51101173-7ff4-4776-840c-51e527dc4d52",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -458,15 +458,15 @@ Recebido:
   "description": "Produto digital de teste",
   "name": "Usuario Teste",
   "email": "t***@example.com",
-  "reference": "dfc3d0f7-8d06-4a57-b3d7-94e0678eeac2",
+  "reference": "51101173-7ff4-4776-840c-51e527dc4d52",
   "method": "pix",
   "status": "pending",
-  "id": "payments_642b857dfb6b181e",
+  "id": "payments_06c9bd6310c6ada3",
   "type": "payments",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:16.322Z",
-  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_642b857dfb6b181e"
+  "created_at": "2026-11-28T18:15:49.021Z",
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_06c9bd6310c6ada3"
 }
 ```
 
@@ -486,7 +486,7 @@ Recebido:
       "status": "pending",
       "environment": "staging",
       "simulated": true,
-      "created_at": "2026-11-28T00:21:16.630Z"
+      "created_at": "2026-11-28T18:15:49.336Z"
     }
   ],
   "total": 1
@@ -495,24 +495,24 @@ Recebido:
 
 </details>
 
-<details><summary>P7 · GET /payments/payments_ecdcba279fcdbf6c → 200</summary>
+<details><summary>P7 · GET /payments/payments_b22784bd79a1f5e1 → 200</summary>
 
 Recebido:
 
 ```json
 {
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "pending",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:16.952Z"
+  "created_at": "2026-11-28T18:15:49.639Z"
 }
 ```
 
 </details>
 
-<details><summary>S1 · POST /payments/payments_ecdcba279fcdbf6c/approve → 200</summary>
+<details><summary>S1 · POST /payments/payments_b22784bd79a1f5e1/approve → 200</summary>
 
 Enviado:
 
@@ -525,18 +525,18 @@ Recebido:
 ```json
 {
   "reason": "validacao-fase-0",
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "approved",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:17.255Z"
+  "created_at": "2026-11-28T18:15:49.949Z"
 }
 ```
 
 </details>
 
-<details><summary>S2 · POST /payments/payments_ecdcba279fcdbf6c/decline → 200</summary>
+<details><summary>S2 · POST /payments/payments_b22784bd79a1f5e1/decline → 200</summary>
 
 Enviado:
 
@@ -549,18 +549,18 @@ Recebido:
 ```json
 {
   "reason": "validacao-fase-0",
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "declined",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:17.585Z"
+  "created_at": "2026-11-28T18:15:50.255Z"
 }
 ```
 
 </details>
 
-<details><summary>S3 · POST /payments/payments_ecdcba279fcdbf6c/cancel → 200</summary>
+<details><summary>S3 · POST /payments/payments_b22784bd79a1f5e1/cancel → 200</summary>
 
 Enviado:
 
@@ -573,18 +573,18 @@ Recebido:
 ```json
 {
   "reason": "validacao-fase-0",
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "cancelled",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:17.889Z"
+  "created_at": "2026-11-28T18:15:50.574Z"
 }
 ```
 
 </details>
 
-<details><summary>S4 · POST /payments/payments_ecdcba279fcdbf6c/expire → 200</summary>
+<details><summary>S4 · POST /payments/payments_b22784bd79a1f5e1/expire → 200</summary>
 
 Enviado:
 
@@ -597,18 +597,18 @@ Recebido:
 ```json
 {
   "reason": "validacao-fase-0",
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "expired",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:18.199Z"
+  "created_at": "2026-11-28T18:15:50.877Z"
 }
 ```
 
 </details>
 
-<details><summary>S5 · POST /payments/payments_ecdcba279fcdbf6c/refund → 200</summary>
+<details><summary>S5 · POST /payments/payments_b22784bd79a1f5e1/refund → 200</summary>
 
 Enviado:
 
@@ -621,18 +621,18 @@ Recebido:
 ```json
 {
   "reason": "validacao-fase-0",
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "refunded",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:18.504Z"
+  "created_at": "2026-11-28T18:15:51.178Z"
 }
 ```
 
 </details>
 
-<details><summary>S6 · POST /payments/payments_ecdcba279fcdbf6c/retry → 200</summary>
+<details><summary>S6 · POST /payments/payments_b22784bd79a1f5e1/retry → 200</summary>
 
 Enviado:
 
@@ -645,18 +645,18 @@ Recebido:
 ```json
 {
   "reason": "validacao-fase-0",
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "pending",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:18.810Z"
+  "created_at": "2026-11-28T18:15:51.488Z"
 }
 ```
 
 </details>
 
-<details><summary>S7 · POST /payments/payments_ecdcba279fcdbf6c/confirm → 200</summary>
+<details><summary>S7 · POST /payments/payments_b22784bd79a1f5e1/confirm → 200</summary>
 
 Enviado:
 
@@ -669,18 +669,18 @@ Recebido:
 ```json
 {
   "reason": "validacao-fase-0",
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "confirmed",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:19.108Z"
+  "created_at": "2026-11-28T18:15:51.803Z"
 }
 ```
 
 </details>
 
-<details><summary>S8 · POST /payments/payments_ecdcba279fcdbf6c/capture → 200</summary>
+<details><summary>S8 · POST /payments/payments_b22784bd79a1f5e1/capture → 200</summary>
 
 Enviado:
 
@@ -693,12 +693,12 @@ Recebido:
 ```json
 {
   "reason": "validacao-fase-0",
-  "id": "payments_ecdcba279fcdbf6c",
+  "id": "payments_b22784bd79a1f5e1",
   "type": "payments",
   "status": "captured",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:19.418Z"
+  "created_at": "2026-11-28T18:15:52.127Z"
 }
 ```
 
@@ -712,7 +712,7 @@ Enviado:
 {
   "amount": 39.9,
   "currency": "BRL",
-  "reference": "c5ad3120-c2fe-44f6-94b8-ae3cedbbb0d9",
+  "reference": "f3ed8e29-3ad6-4e4d-a2f7-e52c7a4afec4",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -729,32 +729,32 @@ Recebido:
   "description": "Produto digital de teste",
   "name": "Usuario Teste",
   "email": "t***@example.com",
-  "reference": "c5ad3120-c2fe-44f6-94b8-ae3cedbbb0d9",
+  "reference": "f3ed8e29-3ad6-4e4d-a2f7-e52c7a4afec4",
   "method": "pix",
-  "id": "pix_d5c0f285f0144775",
+  "id": "pix_87f43721225c9238",
   "type": "pix",
   "status": "pending",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:19.725Z",
-  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_pix_d5c0f285f0144775"
+  "created_at": "2026-11-28T18:15:52.429Z",
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_pix_87f43721225c9238"
 }
 ```
 
 </details>
 
-<details><summary>X2 · GET /pix/pix_d5c0f285f0144775 → 200</summary>
+<details><summary>X2 · GET /pix/pix_87f43721225c9238 → 200</summary>
 
 Recebido:
 
 ```json
 {
-  "id": "pix_d5c0f285f0144775",
+  "id": "pix_87f43721225c9238",
   "type": "pix",
   "status": "pending",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:20.049Z"
+  "created_at": "2026-11-28T18:15:52.736Z"
 }
 ```
 
@@ -774,7 +774,7 @@ Recebido:
       "status": "pending",
       "environment": "staging",
       "simulated": true,
-      "created_at": "2026-11-28T00:21:20.362Z"
+      "created_at": "2026-11-28T18:15:53.043Z"
     }
   ],
   "total": 1
@@ -791,7 +791,7 @@ Enviado:
 {
   "amount": 39.9,
   "currency": "BRL",
-  "reference": "608989fb-d6dc-43c4-a06a-edd8ddf205bd",
+  "reference": "73bea5bf-1164-474f-8a32-db355b79b982",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -817,7 +817,7 @@ Enviado:
 {
   "amount": 39.9,
   "currency": "BRL",
-  "reference": "7c14fd06-a5e7-49e4-86fa-1e4fabec346e",
+  "reference": "d5e64c1d-531a-4d4f-95a2-afa89a0eefaa",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -843,7 +843,7 @@ Enviado:
 {
   "amount": -10,
   "currency": "BRL",
-  "reference": "a96ec892-ebc2-4800-98f4-9d1a17a6ac27",
+  "reference": "7cfce619-f6d1-43d5-8bad-7dec61d6bc47",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -869,7 +869,7 @@ Enviado:
 {
   "amount": 0,
   "currency": "BRL",
-  "reference": "28275eb4-6b3e-4956-9ec2-a9ed3d70139f",
+  "reference": "af6b0966-fa8d-4af1-af9c-8f313ef3a6ac",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -895,7 +895,7 @@ Enviado:
 {
   "amount": "39.9",
   "currency": "BRL",
-  "reference": "4b1ee1ea-b136-475b-9ad4-261b14211074",
+  "reference": "4e73d7df-ae22-45d1-ac27-76474670ed2c",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -920,7 +920,7 @@ Enviado:
 ```json
 {
   "currency": "BRL",
-  "reference": "5578df95-839e-4ab5-a3c8-b773b0712535",
+  "reference": "d38182f6-2a45-4347-8349-4b54ffcb4e76",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -936,15 +936,15 @@ Recebido:
   "description": "Produto digital de teste",
   "name": "Usuario Teste",
   "email": "t***@example.com",
-  "reference": "5578df95-839e-4ab5-a3c8-b773b0712535",
+  "reference": "d38182f6-2a45-4347-8349-4b54ffcb4e76",
   "method": "pix",
-  "id": "payments_54571c518855d5ff",
+  "id": "payments_d1a120acd9e7096f",
   "type": "payments",
   "status": "pending",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:22.220Z",
-  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_54571c518855d5ff"
+  "created_at": "2026-11-28T18:15:54.881Z",
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_d1a120acd9e7096f"
 }
 ```
 
@@ -988,7 +988,7 @@ Enviado:
 {
   "amount": 39.9,
   "currency": "BRL",
-  "reference": "03825ec8-3afd-40ea-85bf-99fab7e04636",
+  "reference": "e14c9ff8-29df-4687-aa97-cc9c02a4613f",
   "method": "pix",
   "name": "Usuario Teste",
   "email": "t***@example.com",
@@ -1007,15 +1007,15 @@ Recebido:
   "description": "Produto digital de teste",
   "name": "Usuario Teste",
   "email": "t***@example.com",
-  "reference": "03825ec8-3afd-40ea-85bf-99fab7e04636",
+  "reference": "e14c9ff8-29df-4687-aa97-cc9c02a4613f",
   "method": "pix",
-  "id": "payments_ef03bf6c708de6c4",
+  "id": "payments_00a0bb08954d2fb9",
   "type": "payments",
   "status": "pending",
   "environment": "staging",
   "simulated": true,
-  "created_at": "2026-11-28T00:21:23.197Z",
-  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_ef03bf6c708de6c4"
+  "created_at": "2026-11-28T18:15:55.802Z",
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_00a0bb08954d2fb9"
 }
 ```
 

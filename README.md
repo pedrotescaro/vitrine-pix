@@ -73,6 +73,20 @@ Planejadas (marcadas conforme forem entregues):
 | --------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | ![Entrada no celular](docs/img/feature-002-login-375.jpg) | ![Histórico no celular](docs/img/feature-002-historico-375.jpg) | ![Linha do tempo no celular](docs/img/feature-002-linha-do-tempo-375.jpg) |
 
+| Ações do pagamento                                                              | Cancelar com confirmação                                               | Modo demonstração aplicado                                                      |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ![Atualizar, cancelar e modo demonstração](docs/img/feature-003-acoes-1280.jpg) | ![Confirmação de cancelamento](docs/img/feature-003-cancelar-1280.jpg) | ![Aprovação simulada na linha do tempo](docs/img/feature-003-simulado-1280.jpg) |
+
+| Webhook refletido na página                                                                | Documentação da API (`/docs`)                                  |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| ![Aprovação recebida por webhook na linha do tempo](docs/img/feature-003-webhook-1280.jpg) | ![Swagger UI com as rotas](docs/img/feature-003-docs-1280.jpg) |
+
+| Celular: ações                                          | Celular: cancelar                                                 | Celular: simulado                                              | Celular: webhook                                            | Celular: `/docs`                                              |
+| ------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
+| ![Ações no celular](docs/img/feature-003-acoes-375.jpg) | ![Cancelamento no celular](docs/img/feature-003-cancelar-375.jpg) | ![Simulação no celular](docs/img/feature-003-simulado-375.jpg) | ![Webhook no celular](docs/img/feature-003-webhook-375.jpg) | ![Documentação no celular](docs/img/feature-003-docs-375.jpg) |
+
+As capturas da feature 003 usam uma conta e um gateway fictícios (servidor local com `createApp` e gateway em memória), sem token e sem staging.
+
 ## Tecnologias
 
 | Camada       | Escolha                                                                                   |
@@ -373,7 +387,7 @@ Na feature 002, consulte a [especificação](specs/002-contas-historico/spec.md)
 | 27/11/2026 | Melhoria da vitrine  | Layout inspirado em marketplaces, imagens dos produtos (campo `imageUrl` + migration), busca, carrossel, fontes próprias, linha do tempo no status, prints de desktop e celular. 201 testes.                                                                                               |
 | 27/11/2026 | Plano da feature 002 | Especificação, plano, contratos e tarefas para contas de usuário, sessão, CSRF e “Minhas compras”. Codex selecionado como padrão no Spec Kit.                                                                                                                                              |
 | 28/11/2026 | Feature 002 completa | Cadastro, login, logout, sessão no PostgreSQL, CSRF, compra autenticada, histórico paginado e linha do tempo. 260 testes; Compose validado em banco vazio e com compra legada; navegador em 1280 px e 375 px.                                                                              |
-| 28/11/2026 | Feature 003          | Webhook assinado e idempotente com auditoria (`webhook_deliveries`), atualizar status, cancelamento, modo demonstração e documentação OpenAPI em `/docs`. 422 testes; migration validada pelo Compose em banco novo e em base da 002; navegador em 1280 px e 375 px com gateway simulado.  |
+| 28/11/2026 | Feature 003          | Webhook assinado e idempotente com auditoria (`webhook_deliveries`), atualizar status, cancelamento, modo demonstração e documentação OpenAPI em `/docs`. 423 testes; migration validada pelo Compose em banco novo e em base da 002; navegador em 1280 px e 375 px com gateway simulado.  |
 
 ## Uso de inteligência artificial
 

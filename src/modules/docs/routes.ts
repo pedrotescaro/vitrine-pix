@@ -10,7 +10,7 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import swaggerUi from "swagger-ui-express";
 import { parse } from "yaml";
 
@@ -35,10 +35,24 @@ export function createDocsRoutes(file = OPENAPI_FILE): Router {
     },
   };
 
+  // O HTML padrão do pacote não tem meta viewport (no celular a página seria desenhada
+  // com 980 px e reduzida) e declara inglês. Geramos uma vez e ajustamos as duas coisas.
+  const html = swaggerUi
+    .generateHTML(document, options)
+    .replace('<html lang="en">', '<html lang="pt-BR">')
+    .replace(
+      '<meta charset="UTF-8">',
+      '<meta charset="UTF-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">',
+    );
+
   const router = Router();
   router.get("/openapi.yaml", (_req, res) => {
     res.type("application/yaml; charset=utf-8").send(source);
   });
-  router.use("/docs", swaggerUi.serveFiles(document, options), swaggerUi.setup(document, options));
+  // serveFiles entrega CSS, JS e o init; o resto de /docs recebe a página.
+  const page: RequestHandler = (_req, res) => {
+    res.send(html);
+  };
+  router.use("/docs", swaggerUi.serveFiles(document, options), page);
   return router;
 }

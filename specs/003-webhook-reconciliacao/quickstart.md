@@ -77,8 +77,8 @@ PostgreSQL 16 descartável, segredos fictícios, gateway interceptado pelo nock,
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `npm run lint`, `format:check`, `typecheck`, `build` | Passaram                                                                                           |
 | Testes unitários                                     | 16 arquivos, 267 testes, todos passaram                                                            |
-| Testes de integração                                 | 14 arquivos, 155 testes, todos passaram                                                            |
-| Total                                                | 422 testes (linha de base: 260)                                                                    |
+| Testes de integração                                 | 14 arquivos, 156 testes, todos passaram                                                            |
+| Total                                                | 423 testes (linha de base: 260)                                                                    |
 | Migração em banco novo pelo Compose                  | 4 migrations aplicadas; `/health`, `/docs`, `/openapi.yaml` com 200                                |
 | Migração sobre base da 002                           | `webhook-migration.test.ts`: pagamento aprovado e evento preservados                               |
 | Webhook no contêiner                                 | Assinatura inválida 401 e registrada; `webhook:send` → `rejected`, repetição → `ignored_duplicate` |
@@ -86,4 +86,19 @@ PostgreSQL 16 descartável, segredos fictícios, gateway interceptado pelo nock,
 | Navegador 375 px                                     | Cancelar com confirmação, webhook refletido pelo polling, `/docs` sem erro no console              |
 | Varredura de segredos                                | Diff, YAML, HTML e init do Swagger sem token, assinatura ou e-mail real                            |
 
-Pendente: smoke real no staging (exige token renovado e autorização) e capturas oficiais em `docs/img/`.
+### Smoke real no staging (28/11/2026)
+
+Executado à mão, com autorização do Pedro para reutilizar o token atual (sem renovar). O `.env` foi carregado só dentro do processo (`node --env-file`), sem exibir o conteúdo.
+
+| Comando                 | Resultado                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run gateway:smoke` | 33 de 33 testes reais passaram, incluindo `approve`, `decline`, `expire` e `cancel`; relatório em `docs/gateway/TEST_REPORT.md` |
+| `npm run test:smoke`    | 6 de 6 pelo adapter real: criar, consultar, cancelar e simular aprovado, recusado e expirado                                    |
+
+Conferido por comparação no próprio processo: o token não aparece no relatório nem nos testes.
+
+### Capturas oficiais (28/11/2026)
+
+Dez imagens em `docs/img/feature-003-*-{1280,375}.jpg`: ações do pagamento, confirmação de cancelamento, aprovação simulada, aprovação recebida por webhook e `/docs`. Geradas com o Edge headless pelo protocolo DevTools (Node puro, sem dependência nova), contra um servidor local com `createApp`, gateway em memória e banco descartável. Conta, pagamentos e segredo do webhook são fictícios.
+
+Ao gerar a captura de `/docs` em 375 px apareceu um defeito real: o HTML do Swagger UI não tinha `<meta name="viewport">`, e o celular desenhava a página com 980 px. Corrigido em `src/modules/docs/routes.ts`, com teste.
