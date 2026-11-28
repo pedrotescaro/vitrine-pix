@@ -12,7 +12,7 @@ import type { Request, RequestHandler } from "express";
 import { AppError } from "../../errors/app-error.js";
 import { createPaymentSchema, paymentIdParamsSchema } from "../payments/payment.schemas.js";
 import type { PaymentService } from "../payments/payment.service.js";
-import { productSlugParamsSchema } from "../products/product.schemas.js";
+import { productSearchQuerySchema, productSlugParamsSchema } from "../products/product.schemas.js";
 import type { ProductDto, ProductService } from "../products/product.service.js";
 import { failureMessage, statusView } from "./view-helpers.js";
 
@@ -73,11 +73,13 @@ function failedPaymentId(error: AppError): string | undefined {
 }
 
 export function createPagesController({ products, payments }: PagesDependencies) {
-  /** GET / — vitrine. */
-  const home: RequestHandler = async (_req, res) => {
+  /** GET /?q= — vitrine, com busca opcional. Busca inválida (> 80 caracteres) vira 400. */
+  const home: RequestHandler = async (req, res) => {
+    const search = productSearchQuerySchema.parse(req.query).q ?? "";
     res.render("pages/home", {
-      pageTitle: "Produtos digitais",
-      products: await products.listActive(),
+      pageTitle: search ? `Busca: ${search}` : "Produtos digitais",
+      search,
+      products: await products.listActive(search),
     });
   };
 

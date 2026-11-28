@@ -47,6 +47,48 @@ describe("GET / (vitrine)", () => {
     expect(res.text).not.toContain("Produto Escondido");
   });
 
+  it("mostra a imagem do produto com texto alternativo, ou um placeholder sem imagem", async () => {
+    await createProduct({ title: "Com Imagem", imageUrl: "/img/products/ebook-node-do-zero.webp" });
+    await createProduct({ title: "Sem Imagem" });
+
+    const res = await html("/");
+
+    expect(res.text).toMatch(
+      /<img[^>]+src="\/img\/products\/ebook-node-do-zero\.webp"[^>]+alt="Com Imagem"/,
+    );
+    expect(res.text).toContain('class="product-image product-image--placeholder"');
+  });
+
+  it("busca na vitrine: mostra só o que combina e diz quantos resultados", async () => {
+    await createProduct({ title: "E-book Node.js" });
+    await createProduct({ title: "Curso de SQL" });
+
+    const res = await html("/?q=node");
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("E-book Node.js");
+    expect(res.text).not.toContain("Curso de SQL");
+    expect(res.text).toMatch(/1 resultado para/);
+    expect(res.text).toContain('value="node"'); // o termo continua no campo de busca
+  });
+
+  it("busca sem resultado: mensagem e link para ver todos", async () => {
+    await createProduct({ title: "E-book Node.js" });
+
+    const res = await html("/?q=inexistente");
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("Nenhum produto encontrado");
+    expect(res.text).toContain('href="/"');
+  });
+
+  it("busca escapa o termo digitado (sem XSS)", async () => {
+    const res = await html(`/?q=${encodeURIComponent("<script>x</script>")}`);
+
+    expect(res.text).not.toContain("<script>x</script>");
+    expect(res.text).toContain("&lt;script&gt;");
+  });
+
   it("mostra um aviso quando não há produtos", async () => {
     const res = await html("/");
 
