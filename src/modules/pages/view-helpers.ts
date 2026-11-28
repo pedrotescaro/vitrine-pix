@@ -1,0 +1,91 @@
+/**
+ * Funções de apresentação usadas pelas páginas EJS.
+ *
+ * Ficam aqui, e não nos templates, para os templates terem só marcação e para
+ * cada regra de texto ter teste unitário (tests/unit/pages/view-helpers.test.ts).
+ * São registradas em `app.locals`, então qualquer view pode chamá-las.
+ */
+import type { PaymentStatus } from "../../generated/prisma/enums.js";
+
+export { formatBRL } from "../../lib/money.js";
+
+/** Tom visual do status. Vira a classe CSS `badge--<tom>`. */
+export type StatusTone = "pending" | "success" | "danger" | "neutral" | "info";
+
+export interface StatusView {
+  /** Texto curto do selo (nunca só cor: acessibilidade, spec FR-009). */
+  label: string;
+  tone: StatusTone;
+  /** Frase que explica ao comprador o que o status significa e o que fazer. */
+  message: string;
+}
+
+const STATUS_VIEWS: Readonly<Record<PaymentStatus, StatusView>> = {
+  PENDING: {
+    label: "Pendente",
+    tone: "pending",
+    message: "Aguardando o pagamento. Esta página se atualiza sozinha.",
+  },
+  APPROVED: {
+    label: "Aprovado",
+    tone: "success",
+    message: "Pagamento aprovado. Obrigado pela compra!",
+  },
+  DECLINED: {
+    label: "Recusado",
+    tone: "danger",
+    message: "O pagamento foi recusado. Você pode tentar novamente.",
+  },
+  FAILED: {
+    label: "Falhou",
+    tone: "danger",
+    message: "Não conseguimos gerar a cobrança. Você pode tentar novamente.",
+  },
+  CANCELLED: {
+    label: "Cancelado",
+    tone: "neutral",
+    message: "Este pagamento foi cancelado.",
+  },
+  EXPIRED: {
+    label: "Expirado",
+    tone: "neutral",
+    message: "O prazo para pagar este Pix acabou. Gere uma nova cobrança.",
+  },
+  REFUNDED: {
+    label: "Reembolsado",
+    tone: "info",
+    message: "O valor desta compra foi devolvido.",
+  },
+};
+
+export function statusView(status: PaymentStatus): StatusView {
+  return STATUS_VIEWS[status];
+}
+
+/** Motivos gravados em `Payment.failureReason` → explicação para o comprador. */
+const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
+  gateway_unavailable: "O serviço de pagamento estava indisponível no momento da compra.",
+  gateway_timeout: "O serviço de pagamento demorou demais para responder.",
+  gateway_rate_limited: "Houve muitas cobranças em pouco tempo. Aguarde um minuto.",
+  invalid_amount: "O serviço de pagamento recusou o valor desta compra.",
+};
+
+const GENERIC_FAILURE = "Não foi possível concluir a cobrança.";
+
+export function failureMessage(reason: string | null): string {
+  return (reason && FAILURE_MESSAGES[reason]) ?? GENERIC_FAILURE;
+}
+
+/**
+ * Resume um texto para o card da vitrine, cortando no fim de uma palavra.
+ * O resultado (com "…") nunca passa de `max` caracteres.
+ */
+export function summarize(text: string, max = 140): string {
+  if (text.length <= max) return text;
+
+  const cut = text.slice(0, max - 1); // reserva 1 caractere para "…"
+  const lastSpace = cut.lastIndexOf(" ");
+  // Sem espaço (palavra gigante): corta no limite mesmo.
+  const base = lastSpace > 0 ? cut.slice(0, lastSpace) : cut;
+  return `${base.trimEnd()}…`;
+}
